@@ -53,7 +53,7 @@
           <li><strong>Clarify requirements:</strong> functional (what does it do?) and non-functional (scale, latency SLA, consistency, availability, security, cost).</li>
           <li><strong>Estimate scale:</strong> users, QPS (read/write ratio), data size, growth, bandwidth.</li>
           <li><strong>Define API &amp; data model:</strong> core endpoints, entities, access patterns, indexing needs.</li>
-          <li><strong>High-level design:</strong> clients â†’ edge â†’ services â†’ cache â†’ storage â†’ async pipelines.</li>
+          <li><strong>High-level design:</strong> clients → edge → services → cache → storage → async pipelines.</li>
           <li><strong>Deep dive on trade-offs:</strong> partitioning, replication, caching, queues, consistency, failure modes.</li>
           <li><strong>Bottlenecks &amp; operations:</strong> what breaks first, how you detect it, and how you degrade gracefully.</li>
         </ol>
@@ -148,15 +148,15 @@
               <tr><td>SSD random read</td><td>~100 Âµs</td><td>Local SSD beats disk seeks but still costs vs RAM.</td></tr>
               <tr><td>Redis / local datacenter RTT</td><td>~0.5 ms</td><td>L2 cache lookup budget for a 10 ms p99 target.</td></tr>
               <tr><td>Disk seek</td><td>~10 ms</td><td>Random HDD I/O dominates; prefer sequential/B-Tree page cache or LSM.</td></tr>
-              <tr><td>Same-region round trip</td><td>~0.5â€“2 ms</td><td>Allowable for intra-service calls and regional DB reads.</td></tr>
-              <tr><td>US East â†” EU West RTT</td><td>~80â€“90 ms</td><td>Cross-region synchronous writes are expensive; prefer local writes/async replication.</td></tr>
-              <tr><td>US East â†” APAC RTT</td><td>~140â€“200 ms</td><td>Synchronous global consensus is felt directly by users; edge caching/active-active reads matter.</td></tr>
+              <tr><td>Same-region round trip</td><td>~0.5–2 ms</td><td>Allowable for intra-service calls and regional DB reads.</td></tr>
+              <tr><td>US East â†” EU West RTT</td><td>~80–90 ms</td><td>Cross-region synchronous writes are expensive; prefer local writes/async replication.</td></tr>
+              <tr><td>US East â†” APAC RTT</td><td>~140–200 ms</td><td>Synchronous global consensus is felt directly by users; edge caching/active-active reads matter.</td></tr>
             </tbody>
           </table>
         </div>
         <p>
           Notice that a <strong>10 ms p99</strong> target leaves almost no room for more than one or two network
-          round-tripsâ€”which is why edge/CDN caching and an in-process L1 layer exist.
+          round-trips—which is why edge/CDN caching and an in-process L1 layer exist.
         </p>
       </section>
 
@@ -164,7 +164,7 @@
         <h2>4. Back-of-Envelope Math</h2>
         <pre><code>QPS (write)   = daily active users Ã— actions per user / 86,400
 Read QPS      â‰ˆ write QPS Ã— read:write ratio      (e.g., 99:1)
-Peak QPS      â‰ˆ 2â€“3Ã— average QPS
+Peak QPS      â‰ˆ 2–3Ã— average QPS
 Storage/day   = writes/s Ã— 86,400 Ã— bytes/record
 Storage/year  = storage/day Ã— 365
 Bandwidth     = QPS Ã— response bytes
@@ -183,7 +183,7 @@ Avoid 2Ã— math errors: 86,400 sec/day â‰ˆ 100,000;
         <h2>5. Study Method</h2>
         <ol>
           <li><strong>Build the foundation once:</strong> latency numbers, scaling, caching, replication, sharding, queues, consistency, observability.</li>
-          <li><strong>Practice the loop:</strong> requirements â†’ estimates â†’ API/data â†’ high-level design â†’ deep dives â†’ failure modes.</li>
+          <li><strong>Practice the loop:</strong> requirements → estimates → API/data → high-level design → deep dives → failure modes.</li>
           <li><strong>Go deep on one system at a time:</strong> read the notes, run every interactive lab, and explain the trade-offs without looking.</li>
           <li><strong>Answer the checkpoints closed-book.</strong> If you cannot explain the answer, revisit that section before moving on.</li>
           <li><strong>Build the milestones:</strong> implement a minimal correct version, verify it with tests/load, then add the next layer.</li>
