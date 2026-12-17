@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>URL Shortener Engineering — Deep Learning Wiki</title>
+  <link rel="stylesheet" href="../../assets/style.css" />
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="progress-bar" id="progressBar"></div>
+    <div class="topbar-inner">
+      <div class="breadcrumbs">
+        <a href="../../index.html">System Design Notes</a>
+        <span>/</span>
+        <strong>URL Shortener Engineering</strong>
+        <span class="badge">7 Phases · Deep Notes</span>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn" id="themeToggle" type="button">Dark mode</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="sidebar-box">
+        <p class="sidebar-title">Contents</p>
+        <input class="toc-search" id="tocSearch" type="search" placeholder="Filter sections..." aria-label="Filter sections" />
+        <ul class="toc" id="tocList">
+          <li><a href="#roadmap">Master Roadmap</a></li>
+          <li><a href="#phases">The 7 Phases</a></li>
+          <li><a href="#milestones">Build Milestones</a></li>
+          <li><a href="#how-to-use">How to Use This Wiki</a></li>
+        </ul>
+        <nav class="phase-nav" aria-label="All phases">
+          <p class="sidebar-title">Jump to Phase</p>
+          <a href="phase-1.html"><span>HTTP, URL &amp; Protocol</span><span class="pnum">01</span></a>
+          <a href="phase-2.html"><span>Short Codes &amp; Key Space</span><span class="pnum">02</span></a>
+          <a href="phase-3.html"><span>Storage &amp; Partitioning</span><span class="pnum">03</span></a>
+          <a href="phase-4.html"><span>Read Scaling &amp; Caching</span><span class="pnum">04</span></a>
+          <a href="phase-5.html"><span>Analytics Pipelines</span><span class="pnum">05</span></a>
+          <a href="phase-6.html"><span>Security &amp; Multi-Region</span><span class="pnum">06</span></a>
+          <a href="phase-7.html"><span>Build &amp; Verification</span><span class="pnum">07</span></a>
+        </nav>
+      </div>
+    </aside>
+
+    <main class="article">
+      <div class="wiki-header">
+        <span class="badge">System Design · Deep Dive Series</span>
+        <h1>URL Shortener Engineering</h1>
+        <p class="lead">
+          A complete end-to-end roadmap for mastering URL shortener engineering—from HTTP/URL protocol internals
+          and bijective key-space math to storage engines, multi-tier caching, streaming analytics, security, and multi-region reliability.
+        </p>
+      </div>
+
+      <section id="roadmap" class="clearfix">
+        <aside class="infobox" aria-label="Series Summary">
+          <div class="infobox-header">Series Quick Reference</div>
+          <table>
+            <tr><th>Phases</th><td>7 progressive deep-dive pages</td></tr>
+            <tr><th>Format</th><td>Theory, tables, diagrams, labs, self-tests</td></tr>
+            <tr><th>Target Read Path</th><td>&lt;10 ms p99 (<code>GET /{code}</code>)</td></tr>
+            <tr><th>Workload Shape</th><td>99:1 to 1000:1 read:write</td></tr>
+            <tr><th>Build Path</th><td>v1 Core → v2 Speed → v3 Analytics → v4 Hardening</td></tr>
+            <tr><th>Offline Ready</th><td>No external JS/CSS dependencies</td></tr>
+          </table>
+        </aside>
+
+        <p>
+          A URL shortener looks like a tiny CRUD app: accept a long URL, return a short code, redirect on lookup.
+          At scale, every one of those three verbs hides a deep engineering problem—SSRF and open redirects,
+          key-space exhaustion and enumeration, hot-key cache stampedes, bot-polluted analytics, and abuse takedowns
+          that must propagate across CDN edges in seconds.
+        </p>
+        <p>
+          This wiki breaks the system into seven phases. Each phase page contains deep conceptual notes, comparison tables,
+          ASCII architecture diagrams, interactive browser labs, common pitfalls, and a checkpoint self-test.
+        </p>
+
+        <div class="hero-stats">
+          <div class="stat-box">
+            <div class="stat-value">7</div>
+            <div class="stat-label">Deep-dive phases</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-value">21+</div>
+            <div class="stat-label">Interactive labs</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-value">&lt;10 ms</div>
+            <div class="stat-label">Target read p99</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-value">4</div>
+            <div class="stat-label">Verified milestones</div>
+          </div>
+        </div>
+      </section>
+
+      <section id="phases">
+        <h2>The 7 Phases</h2>
+
+        <div class="hub-grid">
+          <a class="phase-card" href="phase-1.html">
+            <span class="phase-num">Phase 01 · Protocol &amp; Edge Layer</span>
+            <span class="phase-name">HTTP, URL &amp; Protocol Fundamentals</span>
+            <span class="phase-desc">RFC 3986 anatomy, SSRF/XSS boundaries, 301/302/307/308 semantics, Cache-Control browser vs CDN, custom domains &amp; TLS, API idempotency.</span>
+            <span class="phase-meta">2 labs · 3 checkpoint questions</span>
+          </a>
+          <a class="phase-card" href="phase-2.html">
+            <span class="phase-num">Phase 02 · Key Generation</span>
+            <span class="phase-name">Short Code Generation &amp; Key-Space Math</span>
+            <span class="phase-desc">Base62/58/64url capacity, hashing + Birthday Paradox, counter &amp; distributed ID ranges, offline KGS pools, Feistel / AES-FF1 obfuscation.</span>
+            <span class="phase-meta">3 labs · checkpoint self-test</span>
+          </a>
+          <a class="phase-card" href="phase-3.html">
+            <span class="phase-num">Phase 03 · Data Layer</span>
+            <span class="phase-name">Storage Modeling, Indexing &amp; Partitioning</span>
+            <span class="phase-desc">Case-sensitive collations, B-Tree vs LSM-Tree trade-offs, sharding and secondary lookups, consistent hashing, TTL and cold archival.</span>
+            <span class="phase-meta">3 labs · checkpoint self-test</span>
+          </a>
+          <a class="phase-card" href="phase-4.html">
+            <span class="phase-num">Phase 04 · Read Path</span>
+            <span class="phase-name">Extreme Read Scaling &amp; Caching Architecture</span>
+            <span class="phase-desc">Edge CDN KV → L1 TinyLFU/LRU → L2 Redis, Zipf working-set sizing, penetration/stampede/hot-key defenses, invalidation via pub/sub and purge.</span>
+            <span class="phase-meta">3 labs · checkpoint self-test</span>
+          </a>
+          <a class="phase-card" href="phase-5.html">
+            <span class="phase-num">Phase 05 · Telemetry</span>
+            <span class="phase-name">Asynchronous Analytics &amp; Streaming Pipelines</span>
+            <span class="phase-desc">Non-blocking Kafka ingestion, bot/unfurler filtering, Flink enrichment into ClickHouse rollups, HyperLogLog and Count-Min Sketch.</span>
+            <span class="phase-meta">3 labs · checkpoint self-test</span>
+          </a>
+          <a class="phase-card" href="phase-6.html">
+            <span class="phase-num">Phase 06 · Defense</span>
+            <span class="phase-name">Security, Abuse Prevention &amp; Multi-Region Reliability</span>
+            <span class="phase-desc">Token bucket / sliding window rate limits, malware and phishing feeds, Anycast active-active reads, circuit breakers and graceful degradation.</span>
+            <span class="phase-meta">3 labs · checkpoint self-test</span>
+          </a>
+          <a class="phase-card" href="phase-7.html">
+            <span class="phase-num">Phase 07 · Delivery</span>
+            <span class="phase-name">Progressive Build &amp; Verification Milestones</span>
+            <span class="phase-desc">v1 Core → v2 Speed → v3 Analytics → v4 Hardening, test plans, k6/wrk load profiles, chaos experiments, acceptance criteria.</span>
+            <span class="phase-meta">3 labs · checkpoint self-test</span>
+          </a>
+        </div>
+      </section>
+
+      <section id="milestones">
+        <h2>Progressive Build Milestones</h2>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Milestone</th>
+                <th>Scope</th>
+                <th>Key Engineering Focus</th>
+                <th>Verification Target</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>v1 — Correct Core</strong></td>
+                <td>Single API service + PostgreSQL</td>
+                <td>RFC 3986 validation, <code>302</code> headers, case-sensitive <code>short_code</code> index, Feistel/Base62 ID generation</td>
+                <td>Unit tests for edge-case URLs, redirect loop rejection, 0 collisions in 1M IDs</td>
+              </tr>
+              <tr>
+                <td><strong>v2 — High-Speed Reads</strong></td>
+                <td>+ Redis + L1 Cache + Bloom Filter</td>
+                <td>Cache-aside, <code>singleflight</code> stampede protection, negative <code>404</code> caching, hot-key L1 TTL</td>
+                <td>Load test (<code>k6</code> / <code>wrk</code>) 99:1 read/write; verify p99 <code>&lt;10ms</code> and DB QPS stays flat during 404 flood</td>
+              </tr>
+              <tr>
+                <td><strong>v3 — Async Analytics</strong></td>
+                <td>+ Kafka + Consumer + ClickHouse</td>
+                <td>Non-blocking event emission, GeoIP/UA enrichment, HLL unique counts, bot filtering</td>
+                <td>Kill Kafka broker mid-load test; confirm 0% redirect error rate and full recovery on restart</td>
+              </tr>
+              <tr>
+                <td><strong>v4 — Production Hardening</strong></td>
+                <td>+ Edge Worker / Rate Limiter / Chaos</td>
+                <td>Sliding-window rate limit, abuse quarantine + cache purge, graceful degradation</td>
+                <td>Simulate Redis failure + viral hot-key spike (<code>80%</code> traffic to 1 link) without cascading failure</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="how-to-use">
+        <h2>How to Use This Wiki</h2>
+        <ol>
+          <li><strong>Read in order the first time.</strong> Phases build on each other: protocol invariants inform key generation; key distribution informs partitioning; partitioning informs caching and analytics.</li>
+          <li><strong>Run every lab.</strong> Each interactive lab is client-side and is designed to make a numeric or behavioral trade-off visible before you implement it.</li>
+          <li><strong>Answer checkpoints without expanding.</strong> If you cannot explain the answer, revisit that section.</li>
+          <li><strong>Build alongside Phase 7.</strong> Implement v1 after Phase 4, then layer v2–v4 as you finish Phases 5–6.</li>
+        </ol>
+
+        <div class="callout callout-ok">
+          <strong class="callout-title">Start Here</strong>
+          Begin with <a href="phase-1.html">Phase 1: HTTP, URL &amp; Protocol Fundamentals</a>. Every page has a pager at the bottom to guide you through the sequence.
+        </div>
+      </section>
+
+      <nav class="pager" aria-label="Phase navigation">
+        <a class="next" href="phase-1.html">
+          <span class="pager-label">Start &rarr;</span>
+          <span class="pager-title">Phase 1: HTTP, URL &amp; Protocol Fundamentals</span>
+        </a>
+      </nav>
+    </main>
+  </div>
+
+  <script src="../../assets/app.js"></script>
+</body>
+</html>

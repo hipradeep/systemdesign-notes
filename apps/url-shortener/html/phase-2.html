@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Phase 2: Short Code Generation &amp; Key-Space Math — URL Shortener Wiki</title>
+  <link rel="stylesheet" href="../../assets/style.css" />
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="progress-bar" id="progressBar"></div>
+    <div class="topbar-inner">
+      <div class="breadcrumbs">
+        <a href="../../index.html">System Design Notes</a>
+        <span>/</span>
+        <a href="index.html">URL Shortener</a>
+        <span>/</span>
+        <strong>Phase 2: Short Code Generation &amp; Key-Space Math</strong>
+        <span class="badge">Phase 2 of 7</span>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn" id="themeToggle" type="button">Dark mode</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="sidebar-box">
+        <p class="sidebar-title">Contents</p>
+        <input class="toc-search" id="tocSearch" type="search" placeholder="Filter sections..." aria-label="Filter sections" />
+        <ul class="toc" id="tocList">
+          <li><a href="#overview">Overview</a></li>
+          <li><a href="#encoding">1. Encoding &amp; Capacity Math</a></li>
+          <li><a href="#hashing">2. Hash-Based Generation</a></li>
+          <li><a href="#counters">3. Counters &amp; Distributed IDs</a></li>
+          <li><a href="#kgs">4. Offline Key Generation Service</a></li>
+          <li><a href="#obfuscation">5. Predictability &amp; Obfuscation</a></li>
+          <li><a href="#labs">6. Interactive Labs</a></li>
+          <li><a href="#checkpoint">7. Phase 2 Checkpoint</a></li>
+        </ul>
+        <nav class="phase-nav" aria-label="All phases">
+          <p class="sidebar-title">All Phases</p>
+          <a href="phase-1.html"><span>HTTP, URL &amp; Protocol</span><span class="pnum">01</span></a>
+          <a class="current" href="phase-2.html"><span>Short Codes &amp; Key Space</span><span class="pnum">02</span></a>
+          <a href="phase-3.html"><span>Storage &amp; Partitioning</span><span class="pnum">03</span></a>
+          <a href="phase-4.html"><span>Read Scaling &amp; Caching</span><span class="pnum">04</span></a>
+          <a href="phase-5.html"><span>Analytics Pipelines</span><span class="pnum">05</span></a>
+          <a href="phase-6.html"><span>Security &amp; Multi-Region</span><span class="pnum">06</span></a>
+          <a href="phase-7.html"><span>Build &amp; Verification</span><span class="pnum">07</span></a>
+        </nav>
+      </div>
+    </aside>
+
+    <main class="article">
+      <div class="wiki-header">
+        <span class="badge">Phase 2 · Key Generation</span>
+        <h1>Short Code Generation &amp; Key-Space Math</h1>
+        <p class="lead">
+          The short code is the primary key of the entire system. This phase covers how to size the key space,
+          generate collision-free codes at scale, avoid exhausting the namespace, and prevent attackers from
+          enumerating your links.
+        </p>
+      </div>
+
+      <section id="overview" class="clearfix">
+        <aside class="infobox" aria-label="Phase 2 Summary">
+          <div class="infobox-header">Phase 2 Quick Reference</div>
+          <table>
+            <tr><th>Default Alphabet</th><td>Base62 (0-9, A-Z, a-z)</td></tr>
+            <tr><th>Typical Length</th><td>6–7 characters</td></tr>
+            <tr><th>Key Space (len 6)</th><td><code>62^6</code> ≈ 56.8 billion</td></tr>
+            <tr><th>Key Space (len 7)</th><td><code>62^7</code> ≈ 3.52 trillion</td></tr>
+            <tr><th>Generation Options</th><td>Hash, counter/range, offline KGS</td></tr>
+            <tr><th>Enumeration Defense</th><td>Feistel cipher / AES-FF1</td></tr>
+          </table>
+        </aside>
+
+        <p>
+          A short code is a reversible handle into a URL record. It has to be short enough to type and fit in SMS/Twitter,
+          large enough to avoid collisions for years, and opaque enough that nobody can walk the namespace sequentially.
+          Those three goals conflict, and this phase is about balancing them quantitatively.
+        </p>
+        <p>
+          There is no single "correct" generator. Hash-based generation is stateless and cheap; counters are strictly
+          collision-free but predictable; an offline Key Generation Service gives both uniqueness and low latency—at the
+          cost of extra moving parts. The right choice depends on whether you need analytics, how many URLs you create per
+          second, and whether your threat model cares about enumeration.
+        </p>
+      </section>
+
+      <section id="encoding">
+        <h2>1. Encoding &amp; Key-Space Math</h2>
+        <p>
+          Every short code is just a number rendered in some alphabet. Choosing the alphabet is a trade-off between
+          density (shorter codes), human friendliness (no ambiguous glyphs), and URL safety.
+        </p>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Alphabet</th>
+                <th>Size</th>
+                <th>Symbols</th>
+                <th>Pros</th>
+                <th>Cons / When to Avoid</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Base62</strong></td>
+                <td>62</td>
+                <td><code>0-9 A-Z a-z</code></td>
+                <td>Standard default; widely understood; URL-safe; maximum density per non-escaped character.</td>
+                <td>Ambiguous glyphs <code>0/O</code>, <code>1/l/I</code> when read aloud or hand-typed.</td>
+              </tr>
+              <tr>
+                <td><strong>Base58</strong></td>
+                <td>58</td>
+                <td>Base62 minus <code>0 O I l</code></td>
+                <td>Human-friendly (Bitcoin-style); avoids transcription errors.</td>
+                <td>~6% less capacity per character; custom alphabets break off-the-shelf converters.</td>
+              </tr>
+              <tr>
+                <td><strong>Base64url</strong></td>
+                <td>64</td>
+                <td><code>A-Z a-z 0-9 - _</code></td>
+                <td>Maximum density; URL- and filename-safe; no padding.</td>
+                <td><code>-</code> and <code>_</code> are easily confused with separators and underscores; often needs <code>%</code> escaping in some contexts.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>Capacity grows exponentially with length, which is why a single extra character buys orders of magnitude:</p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Length</th>
+                <th>Base62 Capacity</th>
+                <th>Approx. Scale</th>
+                <th>Intuition (1B links/day)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>4</td><td><code>62^4 = 14,776,336</code></td><td>~14.8 million</td><td>Exhausted in minutes</td></tr>
+              <tr><td>5</td><td><code>62^5 = 916,132,832</code></td><td>~916 million</td><td>About 1 day</td></tr>
+              <tr><td>6</td><td><code>62^6 = 56,800,235,584</code></td><td>~56.8 billion</td><td>~57 days</td></tr>
+              <tr><td>7</td><td><code>62^7 = 3,521,614,606,208</code></td><td>~3.52 trillion</td><td>~9.6 years</td></tr>
+              <tr><td>8</td><td><code>62^8 = 218,340,105,584,896</code></td><td>~218 trillion</td><td>~600 years</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout">
+          <strong class="callout-title">Sizing Rule of Thumb</strong>
+          Pick length so that expected lifetime allocations stay below ~1% of the key space. At 6 characters, a 1B-link
+          platform consumes roughly 1.8% of the namespace in a single day—so most serious services start at 7 characters
+          or plan a code-length expansion path.
+        </div>
+      </section>
+
+      <section id="hashing">
+        <h2>2. Hash-Based Generation</h2>
+        <p>
+          The classic stateless approach: hash the long URL (and optionally a salt/counter) with MD5, SHA-256, or xxHash,
+          truncate or fold the digest, then Base62-encode the resulting integer.
+        </p>
+        <pre><code>import hashlib, base64
+
+ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+
+def to_base62(num: int, length: int = 7) -&gt; str:
+    out = []
+    for _ in range(length):
+        num, rem = divmod(num, 62)
+        out.append(ALPHABET[rem])
+    return "".join(reversed(out))
+
+def short_code(long_url: str, salt: int = 0, length: int = 7) -&gt; str:
+    digest = hashlib.sha256(f"{long_url}|{salt}".encode()).digest()
+    value = int.from_bytes(digest[:8], "big")   # 64 bits of entropy
+    return to_base62(value, length)</code></pre>
+
+        <h3>Collision probability &amp; the Birthday Paradox</h3>
+        <p>
+          Truncating a hash does not guarantee uniqueness. With <em>N</em> possible codes and <em>n</em> allocated links,
+          the probability that at least two links collide is:
+        </p>
+        <pre><code>p ≈ 1 - exp( -n² / (2N) )
+
+n for 50% collision  ≈ sqrt(2N · ln 2) ≈ 1.177 · sqrt(N)
+n for  1% collision  ≈ sqrt(2N · ln(1/0.99)) ≈ 0.141 · sqrt(N)</code></pre>
+        <p>
+          For Base62 length 7 (<em>N</em> ≈ 3.52 × 10<sup>12</sup>), the 50% collision point is at only ~2.2 million
+          allocated links—far below the full key space. That is why hash truncation must always be paired with a
+          <strong>unique constraint</strong> and a retry loop:
+        </p>
+        <pre><code>for attempt in range(5):
+    code = short_code(long_url, salt=attempt)
+    try:
+        db.insert(short_code=code, long_url=long_url)   # UNIQUE(short_code)
+        return code
+    except UniqueViolation:
+        continue
+raise ServiceUnavailable("Could not allocate unique code")</code></pre>
+        <ul>
+          <li><strong>Salt / retry:</strong> incrementing the salt on collision deterministically rehashes; the unique index is the source of truth, never an app-level existence check alone (TOCTOU race).</li>
+          <li><strong>Deterministic vs. random:</strong> hashing the URL alone gives 1:1 deduplication semantics (Phase 1). If you chose N:1 isolation, hash <code>long_url | owner | nonce</code>.</li>
+          <li><strong>Don't use if:</strong> you need strict sequential capacity utilization—hash truncation wastes key space and has tail retries under heavy concurrency.</li>
+        </ul>
+      </section>
+
+      <section id="counters">
+        <h2>3. Counter &amp; Distributed ID Generation</h2>
+        <p>
+          Counters produce dense, collision-free sequences. The challenge is making them fast and safe across many
+          stateless app servers.
+        </p>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Strategy</th>
+                <th>How It Works</th>
+                <th>Strengths</th>
+                <th>Weaknesses</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>DB sequence</strong></td>
+                <td><code>AUTO_INCREMENT</code> / <code>nextval()</code> per insert</td>
+                <td>Strictly unique, dense, simple</td>
+                <td>Bottleneck at high write QPS; fails over badly on multi-primary setups.</td>
+              </tr>
+              <tr>
+                <td><strong>Redis <code>INCR</code></strong></td>
+                <td>Central atomic counter, base62-encode result</td>
+                <td>Very fast (~100k ops/s single node); dense keys</td>
+                <td>Redis persistence/replication loss can reissue numbers; single hot key.</td>
+              </tr>
+              <tr>
+                <td><strong>Hi/Lo range allocation</strong></td>
+                <td>Nodes lease blocks (e.g., 10k IDs) from ZooKeeper/etcd/DB, hand out locally</td>
+                <td>O(1) local allocation; centralized uniqueness; no per-request coordination</td>
+                <td>Gaps/leaks on crash are acceptable; requires lease + fencing logic.</td>
+              </tr>
+              <tr>
+                <td><strong>Snowflake / ULID</strong></td>
+                <td>Embed timestamp + machine ID + sequence bits</td>
+                <td>No coordination; time-sortable; scalable</td>
+                <td>IDs are ~64-bit → 11 Base62 chars; longer codes and time-leaking. Usually decoded to a separate surrogate before formatting.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Hi/Lo allocation pattern</h3>
+        <pre><code>-- coordinator leases a block of 10,000 ids
+UPDATE id_blocks SET next_val = next_val + 10000
+WHERE name = 'short_code' RETURNING next_val - 10000 AS block_start;
+
+-- app server keeps [block_start, block_start + 9999] in memory;
+-- generates 10k codes with zero network round-trips.</code></pre>
+        <p>
+          A server restart simply abandons the unused tail of its leased block. That creates gaps, which is fine for keys
+          (and often desirable because gaps break enumeration). Just size blocks so that loss on deploy is immaterial
+          compared to total volume.
+        </p>
+      </section>
+
+      <section id="kgs">
+        <h2>4. Offline Key Generation Service (KGS)</h2>
+        <p>
+          The KGS is a pre-generation tier used by several high-scale shorteners. Instead of computing a code on the
+          write path, a background worker fills a pool of unused codes ahead of time; the write API just decrements the pool.
+        </p>
+
+        <div class="diagram">  ┌────────────────────────┐        ┌──────────────────────┐
+  │  KGS Worker (offline)  │  ───▶  │  unused_keys (pool)  │
+  │  random 7-char codes   │        │  code, batch_id      │
+  └────────────────────────┘        └──────────┬───────────┘
+                                               │ SKIP LOCKED batch (e.g. 100)
+                                               ▼
+                                     ┌──────────────────────┐
+                                     │  Write API instance  │
+                                     │  in-memory lease     │
+                                     └──────────┬───────────┘
+                                                │ on URL create
+                                                ▼
+                                     ┌──────────────────────┐
+                                     │  used_keys / urls    │
+                                     │  UNIQUE(short_code)  │
+                                     └──────────────────────┘</div>
+
+        <ol>
+          <li><strong>Generate:</strong> worker fills <code>unused_keys</code> with random codes (or counter leases), avoiding duplicates with a unique index.</li>
+          <li><strong>Check out:</strong> API instances pull batches atomically using <code>SELECT ... FOR UPDATE SKIP LOCKED LIMIT 100</code> so concurrent consumers never fight over rows.</li>
+          <li><strong>Consume:</strong> code is inserted into <code>urls</code> + recorded in <code>used_keys</code> (or just deleted/marked from unused) before redirect is live.</li>
+          <li><strong>Crash tolerance:</strong> an instance dying with a leased batch simply leaks those codes (never reissued unless explicitly reconciled). Leaked codes are garbage-collected by batch lease expiry.</li>
+        </ol>
+
+        <div class="callout callout-warn">
+          <strong class="callout-title">KGS Pitfalls</strong>
+          <ul>
+            <li><strong>Double issuance:</strong> if a batch is returned to the pool while still in flight, the same code can be assigned twice. Track batch state with a lease token and fence returns.</li>
+            <li><strong>Pool starvation:</strong> alert when unused pool drops below N days of write volume.</li>
+            <li><strong>Custom aliases vs KGS:</strong> user-chosen aliases can collide with pooled codes. Check <code>used_keys</code> and <code>unused_keys</code> atomically before accepting a custom alias.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section id="obfuscation">
+        <h2>5. Predictability &amp; Enumeration Defense</h2>
+        <p>
+          Sequential codes leak two things: <strong>business metrics</strong> (creation rate, total links, growth curves) and
+          <strong>link enumeration</strong> (scraping every link, including private or draft URLs). Even gaps don't hide
+          growth trends unless the mapping is cryptographically or bijectively scrambled.
+        </p>
+
+        <h3>Bijective obfuscation</h3>
+        <p>
+          A bijection maps every integer in a range to a unique integer in the same range. That gives you the density of
+          a counter with the opacity of random codes—and because it's reversible, you can decode a short code back into a
+          sequence number for partition routing.
+        </p>
+
+        <h4>Feistel cipher (format-preserving, lightweight)</h4>
+        <p>Split the ID into two halves and apply several rounds of <code>(L, R) → (R, L XOR F(R, k))</code>. With 16-bit halves and 4 rounds, the result stays in 32 bits but flips every input bit pseudo-randomly:</p>
+        <pre><code>def round_fn(r, k):
+    x = ((r * 0x9E3779B1) + k) &amp; 0xFFFFFFFF
+    x ^= x &gt;&gt; 13
+    return x &amp; 0xFFFF
+
+def encrypt(i):
+    L, R = (i &gt;&gt; 16) &amp; 0xFFFF, i &amp; 0xFFFF
+    for k in KEYS:                    # e.g. [0x3f5a, 0x91c2, 0x2e77, 0xb4d1]
+        L, R = R, (L ^ round_fn(R, k)) &amp; 0xFFFF
+    return (L &lt;&lt; 16) | R
+
+def decrypt(c):
+    L, R = (c &gt;&gt; 16) &amp; 0xFFFF, c &amp; 0xFFFF
+    for k in reversed(KEYS):
+        L, R = (R ^ round_fn(L, k)) &amp; 0xFFFF, L
+    return (L &lt;&lt; 16) | R</code></pre>
+
+        <h4>AES-FF1 (NIST format-preserving encryption)</h4>
+        <p>
+          Standardized FPE that encrypts strings of any given length while preserving the alphabet (e.g., Base62).
+          Stronger security guarantees and audited constructions, at higher CPU cost. Prefer for compliance-sensitive
+          deployments or when 32-bit blocks are too small.
+        </p>
+
+        <h4>Modular permutation</h4>
+        <p>
+          For simple cases, pick <em>a</em> coprime to <em>N</em> = 62<sup>len</sup>: <code>E(x) = (a·x + b) mod N</code>,
+          inverse <code>D(y) = a<sup>-1</sup>·(y − b) mod N</code>. Cheap and dense, but affine maps are statistically easy
+          to break—use only for casual obfuscation, not security.
+        </p>
+
+        <div class="callout callout-danger">
+          <strong class="callout-title">Real Defense Is Access Control</strong>
+          Obfuscation raises the cost of enumeration but is not authorization. Private links still need unguessable
+          tokens (≥128 bits) or signed access, rate limiting, and monitoring of sequential scanning patterns (Phase 6).
+        </div>
+      </section>
+
+      <section id="labs">
+        <h2>6. Interactive Labs</h2>
+
+        <!-- LAB 1 -->
+        <div class="lab-card" id="ks-lab">
+          <div class="lab-header">
+            <h4 class="lab-title">Lab 1: Key-Space Capacity Calculator</h4>
+            <span class="badge">Base62 / Base58 / Base64url</span>
+          </div>
+          <div class="input-row">
+            <select class="select-input" id="ksBase" aria-label="Alphabet">
+              <option value="62" selected>Base62 (0-9 A-Z a-z)</option>
+              <option value="58">Base58 (no 0 O I l)</option>
+              <option value="64">Base64url (- and _)</option>
+            </select>
+            <label class="range-row" style="flex:1; margin:0;">
+              <span>Code length</span>
+              <input type="range" id="ksLen" min="4" max="9" value="6" />
+              <span class="range-val" id="ksLenVal">6 chars</span>
+            </label>
+          </div>
+          <div class="lab-grid" id="ksOutput"></div>
+          <div id="ksStatus"></div>
+        </div>
+
+        <!-- LAB 2 -->
+        <div class="lab-card" id="bc-lab">
+          <div class="lab-header">
+            <h4 class="lab-title">Lab 2: Birthday Collision Calculator</h4>
+            <span class="badge">Hash-truncation risk</span>
+          </div>
+          <div class="input-row">
+            <input class="text-input" id="bcSpace" type="text" value="3521614606208" aria-label="Key space N" />
+          </div>
+          <div class="range-row">
+            <label for="bcCount">Allocated IDs (log10)</label>
+            <input type="range" id="bcCount" min="1" max="12" step="0.05" value="6" />
+            <span class="range-val" id="bcCountVal">10^6 (1.00 M)</span>
+          </div>
+          <div class="lab-grid" id="bcOutput"></div>
+          <div id="bcStatus"></div>
+        </div>
+
+        <!-- LAB 3 -->
+        <div class="lab-card" id="f-lab">
+          <div class="lab-header">
+            <h4 class="lab-title">Lab 3: Feistel + Base62 Obfuscation Playground</h4>
+            <span class="badge">Sequential ID → opaque code</span>
+          </div>
+          <div class="input-row">
+            <input class="text-input" id="fInput" type="text" value="1000042" aria-label="ID or code" />
+            <button class="btn btn-primary" id="fEncodeBtn" type="button">Encode ID → Code</button>
+            <button class="btn" id="fDecodeBtn" type="button">Decode Code → ID</button>
+          </div>
+          <div class="lab-grid" id="fOutput"></div>
+          <div id="fStatus"></div>
+        </div>
+      </section>
+
+      <section id="checkpoint">
+        <h2>7. Phase 2 Checkpoint (Self-Test)</h2>
+
+        <div class="qa-item">
+          <strong>1. Capacity:</strong> You expect 1 billion new links per day for 10 years and want the namespace exhausted to stay below 1% total. What minimum code length at Base62 works? Why?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              Total links = 10 years × 365 × 10<sup>9</sup> ≈ 3.65 × 10<sup>12</sup>. Base62 length 7 has 3.52 × 10<sup>12</sup> codes—already fully consumed, and capacity utilization would be ~104%. Length 8 has 2.18 × 10<sup>14</sup>, so utilization is ~1.7%—too close to the 1% target. Length 9 has 1.35 × 10<sup>16</sup>, giving ~0.027% utilization. So choose length 9 (or length 8 with a planned rotation/expansion path).
+            </div>
+          </details>
+        </div>
+
+        <div class="qa-item">
+          <strong>2. Hash collisions:</strong> Your hash-based generator uses 8 Base62 characters and inserts ~5 million links. Should you worry about collisions? What must the database still enforce?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              N = 62<sup>8</sup> ≈ 2.18 × 10<sup>14</sup>; n² / (2N) = (2.5 × 10<sup>13</sup>) / (4.37 × 10<sup>14</sup>) ≈ 0.057, so p ≈ 1 − e<sup>−0.057</sup> ≈ 5.6% chance of at least one collision. That is non-trivial. The database must have a <code>UNIQUE(short_code)</code> constraint and the app must retry with an incremented salt on UniqueViolation.
+            </div>
+          </details>
+        </div>
+
+        <div class="qa-item">
+          <strong>3. Enumeration:</strong> Your service uses a plain PostgreSQL sequence and Base62-encodes it. Competitors are tracking your daily new-link count from public IDs. What are two fixes, and what trade-off does each introduce?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              (a) Apply a bijective cipher (Feistel or AES-FF1) to the sequence ID before Base62-encoding—preserves density and strict uniqueness, adds CPU cost and a secret key management requirement (rotate keys only when backwards decoding is not needed).
+              (b) Use random/KGS-allocated codes from a large space—removes visible ordering, requires unique-index enforcement and pool management, and wastes key space due to random selection.
+            </div>
+          </details>
+        </div>
+
+        <div class="qa-item">
+          <strong>4. KGS crash:</strong> A write API pod holds a leased batch of 5,000 unused codes and crashes mid-batch. Are those codes lost? Is that acceptable?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              Yes, they are typically leaked/lost until lease expiry or reconciliation. Because they were never issued to users, reissuing them after the lease expires is safe only if the lease token guarantees the old pod is dead; otherwise treat leaked blocks as permanently burned. At 5k out of a large pool this is an acceptable cost; if batch sizes are huge, shrink leases or reconcile by checking <code>urls</code> for which codes were actually used.
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <nav class="pager" aria-label="Phase navigation">
+        <a href="phase-1.html">
+          <span class="pager-label">&larr; Previous</span>
+          <span class="pager-title">Phase 1: HTTP, URL &amp; Protocol Fundamentals</span>
+        </a>
+        <a class="next" href="phase-3.html">
+          <span class="pager-label">Next &rarr;</span>
+          <span class="pager-title">Phase 3: Storage Modeling, Indexing &amp; Partitioning</span>
+        </a>
+      </nav>
+    </main>
+  </div>
+
+  <script src="assets/app.js"></script>
+  <script src="assets/phase-2.js"></script>
+</body>
+</html>

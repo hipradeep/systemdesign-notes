@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Phase 6: Security, Abuse Prevention &amp; Multi-Region Reliability — URL Shortener Wiki</title>
+  <link rel="stylesheet" href="../../assets/style.css" />
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="progress-bar" id="progressBar"></div>
+    <div class="topbar-inner">
+      <div class="breadcrumbs">
+        <a href="../../index.html">System Design Notes</a>
+        <span>/</span>
+        <a href="index.html">URL Shortener</a>
+        <span>/</span>
+        <strong>Phase 6: Security, Abuse Prevention &amp; Multi-Region Reliability</strong>
+        <span class="badge">Phase 6 of 7</span>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn" id="themeToggle" type="button">Dark mode</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="sidebar-box">
+        <p class="sidebar-title">Contents</p>
+        <input class="toc-search" id="tocSearch" type="search" placeholder="Filter sections..." aria-label="Filter sections" />
+        <ul class="toc" id="tocList">
+          <li><a href="#overview">Overview</a></li>
+          <li><a href="#rate-limiting">1. Rate Limiting</a></li>
+          <li><a href="#malware">2. Malware &amp; Phishing Defense</a></li>
+          <li><a href="#multi-region">3. Multi-Region Design</a></li>
+          <li><a href="#degradation">4. Graceful Degradation</a></li>
+          <li><a href="#labs">5. Interactive Labs</a></li>
+          <li><a href="#checkpoint">6. Phase 6 Checkpoint</a></li>
+        </ul>
+        <nav class="phase-nav" aria-label="All phases">
+          <p class="sidebar-title">All Phases</p>
+          <a href="phase-1.html"><span>HTTP, URL &amp; Protocol</span><span class="pnum">01</span></a>
+          <a href="phase-2.html"><span>Short Codes &amp; Key Space</span><span class="pnum">02</span></a>
+          <a href="phase-3.html"><span>Storage &amp; Partitioning</span><span class="pnum">03</span></a>
+          <a href="phase-4.html"><span>Read Scaling &amp; Caching</span><span class="pnum">04</span></a>
+          <a href="phase-5.html"><span>Analytics Pipelines</span><span class="pnum">05</span></a>
+          <a class="current" href="phase-6.html"><span>Security &amp; Multi-Region</span><span class="pnum">06</span></a>
+          <a href="phase-7.html"><span>Build &amp; Verification</span><span class="pnum">07</span></a>
+        </nav>
+      </div>
+    </aside>
+
+    <main class="article">
+      <div class="wiki-header">
+        <span class="badge">Phase 6 · Defense &amp; Reliability</span>
+        <h1>Security, Abuse Prevention &amp; Multi-Region Reliability</h1>
+        <p class="lead">
+          A link shortener is a high-reputation redirector: attackers want to launder phishing and malware through your
+          domain, and scrapers want to enumerate links. This phase covers rate limiting, threat intelligence, abuse
+          workflows, multi-region routing, and graceful degradation so failures never take redirects down.
+        </p>
+      </div>
+
+      <section id="overview" class="clearfix">
+        <aside class="infobox" aria-label="Phase 6 Summary">
+          <div class="infobox-header">Phase 6 Quick Reference</div>
+          <table>
+            <tr><th>Rate Limiting</th><td>Token bucket / sliding window at edge</td></tr>
+            <tr><th>Dimensions</th><td>IP, API key, ASN, short_code</td></tr>
+            <tr><th>Threat Feeds</th><td>Google Safe Browsing, URLhaus, PhishTank</td></tr>
+            <tr><th>Abuse Actions</th><td>Quarantine, <code>410 Gone</code>, cache purge</td></tr>
+            <tr><th>Multi-Region</th><td>Anycast/GeoDNS reads; region-prefixed writes</td></tr>
+            <tr><th>Degradation</th><td>Circuit breakers on Redis, Kafka, DB</td></tr>
+          </table>
+        </aside>
+
+        <p>
+          Security on a shortener is unusual: your domain's reputation is the product. One phishing campaign can get your
+          entire domain flagged by browsers and mail filters, destroying deliverability for every customer. Abuse
+          prevention—both proactive (scanning, rate limits) and fast takedown (revocation + cache purge)—is therefore a
+          core engineering feature, not a compliance afterthought.
+        </p>
+      </section>
+
+      <section id="rate-limiting">
+        <h2>1. Rate Limiting</h2>
+        <p>
+          Apply rate limits at the edge (CDN Worker / API Gateway) before requests reach your app or database. Limits
+          should be tiered by API key/tenant for authenticated creation, and by IP/ASN for anonymous redirects and abuse.
+        </p>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Algorithm</th>
+                <th>How It Works</th>
+                <th>Burst Behavior</th>
+                <th>Memory / Complexity</th>
+                <th>Use For</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Token Bucket</strong></td>
+                <td>Bucket holds up to <em>B</em> tokens, refills at <em>r</em>/s; each request costs 1.</td>
+                <td>Allows controlled bursts up to <em>B</em>, smooths to <em>r</em> after.</td>
+                <td>O(1) state per key (2 counters).</td>
+                <td>API creation endpoints, per-key quotas with burst tolerance.</td>
+              </tr>
+              <tr>
+                <td><strong>Sliding Window Log</strong></td>
+                <td>Store timestamps of accepted requests; count those in the last window.</td>
+                <td>Strictest: never exceeds limit in any window; no boundary burst.</td>
+                <td>O(limit) memory per key (sorted set).</td>
+                <td>Low-limit abuse-sensitive endpoints (login, short-link creation per account).</td>
+              </tr>
+              <tr>
+                <td><strong>Sliding Window Counter</strong></td>
+                <td>Weighted sum of current and previous fixed windows.</td>
+                <td>Approximate; smooths boundary bursts with little memory.</td>
+                <td>O(1) per key.</td>
+                <td>High-QPS edge rate limiting (per IP, per ASN).</td>
+              </tr>
+              <tr>
+                <td><strong>Fixed Window</strong></td>
+                <td>Counter reset every N seconds.</td>
+                <td>Allows up to 2× limit across a boundary.</td>
+                <td>O(1).</td>
+                <td>Rough quotas only; avoid for strict abuse controls.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Edge rate limiting dimensions</h3>
+        <ul>
+          <li><strong>Redirect path (GET):</strong> generous per-IP limit to stop enumeration scanners; also limit per short_code for hot-key protection. Consider ASN limits for cloud/datacenter IPs.</li>
+          <li><strong>Creation path (POST):</strong> strict per API key/tenant (e.g., 60 creatable links/min, daily quota), plus per-IP unauthenticated limits. Return <code>429 Too Many Requests</code> with <code>Retry-After</code>.</li>
+          <li><strong>Abuse signals:</strong> repeated creation of URLs to flagged domains, unusually high creation failure rate (alias probing), bursts from new accounts → step-up challenge or temporary block.</li>
+          <li><strong>Fail-open vs fail-closed:</strong> if the rate-limit store (Redis) is down, edge should fall back to a local in-memory limit or fail open cautiously—never take down all redirects because the limiter is unavailable.</li>
+        </ul>
+      </section>
+
+      <section id="malware">
+        <h2>2. Malware &amp; Phishing Defense</h2>
+
+        <h3>Layered checks</h3>
+        <ol>
+          <li><strong>Ingestion-time reputation check:</strong> query Google Safe Browsing / URLhaus / PhishTank on URL creation. Reject or quarantine obvious bad domains with <code>422</code>. Cache reputation results to avoid hammering feeds.</li>
+          <li><strong>Async sandbox inspection:</strong> for suspicious/obfuscated URLs (shorteners, redirect chains, cloaked pages), fetch in an isolated sandbox, follow multi-hop redirects (bounded depth), and inspect final landing page/headers. Never fetch from your production network without egress isolation (Phase 1 SSRF defense).</li>
+          <li><strong>Continuous rescanning:</strong> a link safe at creation can turn malicious later; rescan high-risk or newly-updated targets and rescan popular links periodically.</li>
+          <li><strong>Loop detection:</strong> reject chains with >N hops or that point back to your own domains (also prevents redirect loops and amplification).</li>
+          <li><strong>Report / user feedback channel:</strong> allow abuse reports; route to a review queue; auto-quarantine after threshold or on feed confirmation.</li>
+        </ol>
+
+        <h3>Takedown workflow (must be fast)</h3>
+        <pre><code>1. Mark url.status = REVOKED (or QUARANTINED) in DB (source of truth)
+2. Invalidate L2 cache entry (Redis DEL url:{code})
+3. Publish L1 invalidation event to all pods (pub/sub)
+4. Purge CDN edge cache for https://short.ly/{code} (and custom domains)
+5. Optional: add short_code / domain to edge blocklist so cached edge
+   responses are overridden even before purge propagates globally
+6. Next GET returns 410 Gone; crawlers drop the link</code></pre>
+
+        <div class="callout callout-danger">
+          <strong class="callout-title">Takedown Must Not Depend on TTL</strong>
+          Waiting for <code>s-maxage</code> or a 10-minute Redis TTL is not an acceptable takedown SLA for confirmed
+          phishing/malware. Explicit purge + invalidation fan-out ensures revocation takes effect quickly; short TTLs
+          are only a backstop. Also revoke custom-domain links—attackers often use branded domains for trust.
+        </div>
+
+        <h3>Remaining attack surface</h3>
+        <ul>
+          <li><strong>Open redirect / destination parameter abuse:</strong> make sure any "continue to" parameter validates against your own allowlist.</li>
+          <li><strong>Homograph custom domains:</strong> check Punycode/IDN (Phase 1) and restrict custom domain registration to ownership-verified domains.</li>
+          <li><strong>Analytics injection:</strong> escape/sanitize referer/UA display in dashboards; treat click data as untrusted input.</li>
+          <li><strong>Custom alias squatting:</strong> reserve premium/brand aliases, rate-limit alias probing (<code>409</code> enumeration), and avoid exposing whether an alias exists to unauthorized callers if sensitive.</li>
+        </ul>
+      </section>
+
+      <section id="multi-region">
+        <h2>3. Multi-Region Design</h2>
+        <p>
+          Users click links from everywhere; the redirect path should terminate at the nearest edge POP and serve from
+          local caching/regional replicas. The write path is much lower volume and can tolerate different trade-offs.
+        </p>
+
+        <h3>Read path: active-active everywhere</h3>
+        <ul>
+          <li><strong>Anycast + GeoDNS:</strong> route users to the nearest edge/POP; reads hit an edge cache (Phase 4) then a regional read replica.</li>
+          <li><strong>Active-active reads:</strong> each region serves redirects from its own cache/read replica. Replication lag for link edits/deletes must be bounded and invalidation events must fan out to all regions.</li>
+          <li><strong>Consistency requirement is weak for reads:</strong> a newly created link must be readable; use read-your-writes routing or a short cache-bypass to the owning region immediately after creation.</li>
+        </ul>
+
+        <h3>Write path options</h3>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Option</th>
+                <th>Design</th>
+                <th>Write Latency</th>
+                <th>Trade-offs</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Single-leader global</strong></td>
+                <td>All writes go to one region's primary; other regions replicate reads.</td>
+                <td>High for far users (cross-region RTT + commit)</td>
+                <td>Simple consistency; cross-region write latency; leader region is a write bottleneck/failure domain.</td>
+              </tr>
+              <tr>
+                <td><strong>Region-prefixed keys (active-active writes)</strong></td>
+                <td>Encode owning region into key prefix/allocation; each region allocates and writes locally. Disjoint key spaces prevent conflicts.</td>
+                <td>Low (local write ~10 ms)</td>
+                <td>Requires region-aware key generation/KGS; cross-region lookups route to owning region (or async replicate) and keys are slightly longer/structured.</td>
+              </tr>
+              <tr>
+                <td><strong>Global consensus</strong></td>
+                <td>Distributed consensus/metadata service (e.g., Spanner-style) for link metadata.</td>
+                <td>Medium–high (quorum RTT)</td>
+                <td>Strong consistency but complexity, cost, and coordination dependence during partitions.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="diagram">  Region A (us-east)              Region B (eu-west)               Region C (ap-south)
+  ┌───────────────┐              ┌───────────────┐               ┌───────────────┐
+  │ Edge POP      │              │ Edge POP      │               │ Edge POP      │
+  │ L1 + L2 cache │              │ L1 + L2 cache │               │ L1 + L2 cache │
+  │ Region DB (RW)│◀── async ───▶│ Region DB (RW)│◀── async ────▶│ Region DB (RW)│
+  └───────────────┘  replicate   └───────────────┘               └───────────────┘
+        ▲                               ▲                               ▲
+        └───────────── reads served locally; writes use region-prefixed
+                       key space (e.g., prefix or disjoint KGS pool) ───┘</div>
+      </section>
+
+      <section id="degradation">
+        <h2>4. Graceful Degradation</h2>
+        <p>
+          Every dependency on the redirect path must have a defined failure behavior. The redirect must keep working
+          when analytics, abuse lookups, or even the cache tier fail.
+        </p>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Dependency Failure</th>
+                <th>Impact If Unhandled</th>
+                <th>Fallback Behavior</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Redis / L2 down</strong></td>
+                <td>Timeouts/errors on every cache call; DB overloaded by full traffic.</td>
+                <td>Circuit breaker opens after errors; serve from L1; misses hit DB with concurrency limits; optionally extend L1 TTL; recover via half-open probes.</td>
+              </tr>
+              <tr>
+                <td><strong>Kafka down</strong></td>
+                <td>If synchronous, redirect latency/errors.</td>
+                <td>Async emit drops/samples; redirect unaffected; alert on drop rate.</td>
+              </tr>
+              <tr>
+                <td><strong>Threat-feed API down</strong></td>
+                <td>Creation path blocked if queried inline.</td>
+                <td>Use cached reputation; queue new links for async scan; fail-open with monitoring on creation, not on redirect.</td>
+              </tr>
+              <tr>
+                <td><strong>Origin DB down/slow</strong></td>
+                <td>Cache misses fail; cascade timeouts.</td>
+                <td>Serve stale cache (<code>stale-if-error</code>), open circuit to DB, shed load with 503 on cold misses while hot cached redirects keep serving.</td>
+              </tr>
+              <tr>
+                <td><strong>CDN/edge config issue</strong></td>
+                <td>No redirects globally.</td>
+                <td>Static fallback origin route; DNS failover; multi-CDN or origin shield; health-check driven steering.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Circuit breaker pattern</h3>
+        <pre><code>CLOSED ──(error rate &gt; 50% over 10s)──▶ OPEN
+OPEN   ──(cooldown 30s)──▶ HALF-OPEN
+HALF-OPEN ──(probe succeeds)──▶ CLOSED
+HALF-OPEN ──(probe fails)────▶ OPEN</code></pre>
+        <p>
+          Keep circuit state per dependency and per pod, with sensible timeouts (e.g., 50–100 ms for Redis). Combine
+          with bulkheads (limited concurrent DB queries) so one slow dependency cannot exhaust the whole connection pool.
+        </p>
+      </section>
+
+      <section id="labs">
+        <h2>5. Interactive Labs</h2>
+
+        <!-- LAB 1 -->
+        <div class="lab-card" id="rl-lab">
+          <div class="lab-header">
+            <h4 class="lab-title">Lab 1: Rate Limiter Algorithm Comparison</h4>
+            <span class="badge">Token bucket vs fixed vs sliding</span>
+          </div>
+          <div class="range-row">
+            <label for="rlRate">Incoming rate</label>
+            <input type="range" id="rlRate" min="3" max="30" step="1" value="18" />
+            <span class="range-val" id="rlRateVal">18 req/s</span>
+          </div>
+          <div class="range-row">
+            <label for="rlLimit">Limit per 1s</label>
+            <input type="range" id="rlLimit" min="2" max="30" step="1" value="10" />
+            <span class="range-val" id="rlLimitVal">10 / sec</span>
+          </div>
+          <div class="lab-grid" id="rlOutput"></div>
+          <div class="bar-chart" id="rlBars"></div>
+          <div id="rlStatus"></div>
+        </div>
+
+        <!-- LAB 2 -->
+        <div class="lab-card" id="cb-lab">
+          <div class="lab-header">
+            <h4 class="lab-title">Lab 2: Circuit Breaker &amp; Graceful Degradation</h4>
+            <span class="badge">Failure injection</span>
+          </div>
+          <div class="pill-row">
+            <label><input type="checkbox" id="cbRedis" /> Redis down</label>
+            <label><input type="checkbox" id="cbKafka" /> Kafka down</label>
+            <label><input type="checkbox" id="cbDbSlow" /> Origin DB overloaded</label>
+          </div>
+          <div class="lab-grid" id="cbOutput"></div>
+          <div id="cbStatus"></div>
+        </div>
+
+        <!-- LAB 3 -->
+        <div class="lab-card" id="mr-lab">
+          <div class="lab-header">
+            <h4 class="lab-title">Lab 3: Multi-Region Routing &amp; Latency</h4>
+            <span class="badge">Anycast / region-prefixed keys</span>
+          </div>
+          <div class="input-row">
+            <select class="select-input" id="mrRegion" aria-label="User region">
+              <option value="us-east">User in US East</option>
+              <option value="eu-west">User in EU West</option>
+              <option value="ap-south">User in AP South</option>
+            </select>
+            <select class="select-input" id="mrMode" aria-label="Write architecture">
+              <option value="regional" selected>Region-prefixed active-active writes</option>
+              <option value="global">Global single-leader / consensus writes</option>
+            </select>
+          </div>
+          <div class="lab-grid" id="mrOutput"></div>
+          <div class="bar-chart" id="mrBars"></div>
+          <div id="mrStatus"></div>
+        </div>
+      </section>
+
+      <section id="checkpoint">
+        <h2>6. Phase 6 Checkpoint (Self-Test)</h2>
+
+        <div class="qa-item">
+          <strong>1. Rate limiter:</strong> With a fixed-window counter of 100 req/min, an attacker can send 200 requests at a minute boundary. Why, and how do you fix it?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              A fixed window resets the counter at the boundary (e.g., 11:59:59 allows 100, 12:00:00 resets and allows another 100). An attacker sending 100 just before and 100 just after the boundary gets 200 within a few seconds, effectively double the limit. Fix with a sliding-window log/counter (weighted previous window) or token bucket, which caps burst and smooths across boundaries.
+            </div>
+          </details>
+        </div>
+
+        <div class="qa-item">
+          <strong>2. Takedown:</strong> A link is confirmed as a phishing page. The origin DB is updated to revoked, but users in another region still get redirected for several minutes. List the caches that could be serving it and how you fix propagation.
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              Possible stale tiers: edge CDN cache (<code>s-maxage</code>), regional L2 Redis, and per-pod L1 caches, plus any read replica lag. Fix: explicit CDN purge for the URL, Redis DEL in every region (or regional invalidation events), pub/sub broadcast to all pods to invalidate L1, and an edge-level blocklist check for abuse status as an override; route abuse-state reads to leader or use fast replication. Ensure the takedown workflow performs all invalidation steps, not only the DB update.
+            </div>
+          </details>
+        </div>
+
+        <div class="qa-item">
+          <strong>3. Multi-region writes:</strong> You want active-active writes in three regions while guaranteeing that a randomly generated short code is globally unique without cross-region coordination. How?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              Partition the key space by region: embed a region identifier in the code (e.g., a region prefix, or allocate disjoint KGS pools/counter ranges per region) so regions never generate the same code. Each region writes locally with no conflict; lookups decode/route to the owning region or replicate asynchronously. This trades slightly longer/structured codes and cross-region lookup routing for local write latency and partition tolerance. Global uniqueness is guaranteed by disjoint key ranges, not by consensus.
+            </div>
+          </details>
+        </div>
+
+        <div class="qa-item">
+          <strong>4. Degradation:</strong> Redis is down. Why is it dangerous if your app just catches Redis errors and queries the DB for every request? What two defenses should be active?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              With Redis unavailable, every cache lookup misses, so all redirect traffic (100× normal) hits the DB, likely overloading it and causing timeouts/cascading failure. Defenses: (1) a circuit breaker on Redis so calls fail fast (skip Redis for a cooldown, half-open probes) and don't add timeout latency to every request; (2) an L1 in-process cache to absorb the hottest keys (and optionally stale serving) plus concurrency limiting/load shedding on DB misses so DB stays within capacity. Kafka still stays async and unaffected.
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <nav class="pager" aria-label="Phase navigation">
+        <a href="phase-5.html">
+          <span class="pager-label">&larr; Previous</span>
+          <span class="pager-title">Phase 5: Asynchronous Analytics &amp; Streaming Pipelines</span>
+        </a>
+        <a class="next" href="phase-7.html">
+          <span class="pager-label">Next &rarr;</span>
+          <span class="pager-title">Phase 7: Progressive Build &amp; Verification Milestones</span>
+        </a>
+      </nav>
+    </main>
+  </div>
+
+  <script src="assets/app.js"></script>
+  <script src="assets/phase-6.js"></script>
+</body>
+</html>

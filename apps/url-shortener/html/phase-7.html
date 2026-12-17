@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Phase 7: Progressive Build &amp; Verification Milestones — URL Shortener Wiki</title>
+  <link rel="stylesheet" href="../../assets/style.css" />
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="progress-bar" id="progressBar"></div>
+    <div class="topbar-inner">
+      <div class="breadcrumbs">
+        <a href="../../index.html">System Design Notes</a>
+        <span>/</span>
+        <a href="index.html">URL Shortener</a>
+        <span>/</span>
+        <strong>Phase 7: Progressive Build &amp; Verification Milestones</strong>
+        <span class="badge">Phase 7 of 7</span>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn" id="themeToggle" type="button">Dark mode</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="sidebar-box">
+        <p class="sidebar-title">Contents</p>
+        <input class="toc-search" id="tocSearch" type="search" placeholder="Filter sections..." aria-label="Filter sections" />
+        <ul class="toc" id="tocList">
+          <li><a href="#overview">Overview</a></li>
+          <li><a href="#milestones">1. The Four Milestones</a></li>
+          <li><a href="#v1">2. v1 — Correct Core</a></li>
+          <li><a href="#v2">3. v2 — High-Speed Reads</a></li>
+          <li><a href="#v3">4. v3 — Async Analytics</a></li>
+          <li><a href="#v4">5. v4 — Production Hardening</a></li>
+          <li><a href="#verification">6. Verification Toolkit</a></li>
+          <li><a href="#labs">7. Interactive Labs</a></li>
+          <li><a href="#checkpoint">8. Phase 7 Checkpoint</a></li>
+        </ul>
+        <nav class="phase-nav" aria-label="All phases">
+          <p class="sidebar-title">All Phases</p>
+          <a href="phase-1.html"><span>HTTP, URL &amp; Protocol</span><span class="pnum">01</span></a>
+          <a href="phase-2.html"><span>Short Codes &amp; Key Space</span><span class="pnum">02</span></a>
+          <a href="phase-3.html"><span>Storage &amp; Partitioning</span><span class="pnum">03</span></a>
+          <a href="phase-4.html"><span>Read Scaling &amp; Caching</span><span class="pnum">04</span></a>
+          <a href="phase-5.html"><span>Analytics Pipelines</span><span class="pnum">05</span></a>
+          <a href="phase-6.html"><span>Security &amp; Multi-Region</span><span class="pnum">06</span></a>
+          <a class="current" href="phase-7.html"><span>Build &amp; Verification</span><span class="pnum">07</span></a>
+        </nav>
+      </div>
+    </aside>
+
+    <main class="article">
+      <div class="wiki-header">
+        <span class="badge">Phase 7 · Delivery</span>
+        <h1>Progressive Build &amp; Verification Milestones</h1>
+        <p class="lead">
+          Ship in four increments—each adds one major capability and has explicit acceptance tests. Building v1 without
+          caching, then v2, v3, v4, keeps each step debuggable and gives you meaningful load/chaos data at every stage.
+        </p>
+      </div>
+
+      <section id="overview" class="clearfix">
+        <aside class="infobox" aria-label="Phase 7 Summary">
+          <div class="infobox-header">Phase 7 Quick Reference</div>
+          <table>
+            <tr><th>Milestones</th><td>v1 Core → v2 Speed → v3 Analytics → v4 Hardening</td></tr>
+            <tr><th>Load Tooling</th><td><code>k6</code> / <code>wrk</code> / <code>hey</code></td></tr>
+            <tr><th>Key Invariants</th><td>0 collisions in 1M · p99 &lt;10 ms · 0% redirect errors during dependency outage</td></tr>
+            <tr><th>Workload Profile</th><td>99:1 read/write mix, 404 flood, hot-key spike</td></tr>
+            <tr><th>Observability</th><td>p99, error %, cache hit rate, DB QPS, consumer lag, drop rate</td></tr>
+            <tr><th>Done When</th><td>All v1–v4 acceptance checks pass</td></tr>
+          </table>
+        </aside>
+
+        <p>
+          The milestones are designed so each layer can be verified in isolation. You should not add caching before the
+          core URL semantics and key generation are correct, and you should not add analytics before redirect performance
+          is understood—otherwise you cannot attribute latency or bugs to the right tier.
+        </p>
+      </section>
+
+      <section id="milestones">
+        <h2>1. The Four Milestones</h2>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Milestone</th>
+                <th>Scope</th>
+                <th>Key Engineering Focus</th>
+                <th>Verification Target</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>v1 — Correct Core</strong></td>
+                <td>Single API service + PostgreSQL</td>
+                <td>RFC 3986 validation, <code>302</code> headers, case-sensitive <code>short_code</code> index, Feistel/Base62 ID generation</td>
+                <td>Unit tests for edge-case URLs, redirect loop rejection, 0 collisions in 1M IDs</td>
+              </tr>
+              <tr>
+                <td><strong>v2 — High-Speed Reads</strong></td>
+                <td>+ Redis + L1 Cache + Bloom Filter</td>
+                <td>Cache-aside, <code>singleflight</code> stampede protection, negative <code>404</code> caching, hot-key L1 TTL</td>
+                <td>Load test (<code>k6</code> / <code>wrk</code>) 99:1 read/write; verify p99 <code>&lt;10ms</code> and DB QPS flat during 404 flood</td>
+              </tr>
+              <tr>
+                <td><strong>v3 — Async Analytics</strong></td>
+                <td>+ Kafka + Consumer + ClickHouse</td>
+                <td>Non-blocking event emission, GeoIP/UA enrichment, HLL unique counts, bot filtering</td>
+                <td>Kill Kafka broker mid-load test; confirm 0% redirect error rate and full recovery on restart</td>
+              </tr>
+              <tr>
+                <td><strong>v4 — Production Hardening</strong></td>
+                <td>+ Edge Worker / Rate Limiter / Chaos</td>
+                <td>Sliding-window rate limit, abuse quarantine + cache purge, graceful degradation</td>
+                <td>Simulate Redis failure + viral hot-key spike (80% traffic to 1 link) without cascading failure</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="diagram">  v1                 v2                        v3                           v4
+  ────               ────                      ────                         ────
+  API ──▶ DB         API ──▶ L1 ──▶ Redis ──▶ DB   + async producer ──▶ Kafka ──▶ Flink ──▶ OLAP
+                     (singleflight,            (redirect path unchanged)    + edge worker rate limiter
+                      Bloom, neg cache)                                      + circuit breakers/chaos tested
+                                                                              + abuse takedown + CDN purge</div>
+      </section>
+
+      <section id="v1">
+        <h2>2. v1 — Correct Core</h2>
+        <p>Goal: prove the semantics and data model are right before optimizing anything.</p>
+        <ul>
+          <li><strong>Create endpoint:</strong> <code>POST /v1/urls</code> with RFC 3986 validation, SSRF/loop rejection, length caps, N:1 isolation, <code>Idempotency-Key</code> replay handling.</li>
+          <li><strong>Redirect endpoint:</strong> <code>GET /{code}</code> returns <code>302 Found</code> + <code>Cache-Control: public, max-age=0, s-maxage=600</code>; unknown → <code>404</code>; expired/revoked → <code>410</code>; supports <code>HEAD</code>.</li>
+          <li><strong>Schema:</strong> case-sensitive <code>short_code</code>, composite <code>UNIQUE(domain_id, short_code)</code>, owner index, expiry/status columns.</li>
+          <li><strong>Generation:</strong> counter or Base62/Feistel codes with unique constraint + retry; custom alias conflict returns <code>409</code>.</li>
+          <li><strong>Tests:</strong> exhaustive URL validation matrix (schemes, credentials, IDN, fragments, ports, overlong), redirect loop chains, expiry/revocation transitions, and a 1M-ID collision/concurrency test.</li>
+        </ul>
+        <pre><code># Acceptance example: 1M concurrent code allocations, zero duplicates
+k6 run --vus 200 --duration 2m scripts/allocate-1m.js
+# assert: SELECT count(*) = count(DISTINCT short_code) AND count(*) = 1000000</code></pre>
+      </section>
+
+      <section id="v2">
+        <h2>3. v2 — High-Speed Reads</h2>
+        <p>Goal: serve redirects from memory and keep the database idle.</p>
+        <ul>
+          <li><strong>L1 in-process cache</strong> (LRU/TinyLFU) with short TTL + jitter; <strong>L2 Redis</strong> cache-aside for links and negative 404s (10–60 s).</li>
+          <li><strong>Singleflight</strong> per code on cache miss; avoid caching transient DB errors.</li>
+          <li><strong>Bloom filter</strong> of valid short codes (edge/L1) to reject nonexistent codes before DB.</li>
+          <li><strong>Cold-start &amp; warming:</strong> optional warm-up of top links; ensure cache-miss path is bounded and non-amplifying.</li>
+          <li><strong>Load test:</strong> 99:1 read/write mix, plus a dedicated 404 flood test; measure p50/p99, cache hit ratio, DB QPS, Redis ops/s.</li>
+        </ul>
+        <pre><code># k6 sketch: 99:1 redirect/create mix with a 404-flood stage
+scenarios:
+  redirects: { executor: constant-arrival-rate, rate: 50000, timeUnit: 1s, duration: 5m }
+  creates:   { executor: constant-arrival-rate, rate: 500,    timeUnit: 1s, duration: 5m }
+thresholds:
+  http_req_duration{scenario:redirects}: ['p(99)&lt;10']
+  http_req_failed: ['rate&lt;0.001']</code></pre>
+        <p>DB QPS should stay essentially flat as total request rate rises 10×; if it tracks request rate, cache hit ratio or Bloom filtering is broken.</p>
+      </section>
+
+      <section id="v3">
+        <h2>4. v3 — Asynchronous Analytics</h2>
+        <p>Goal: add click analytics without touching redirect latency or availability.</p>
+        <ul>
+          <li><strong>Producer:</strong> bounded async emit to Kafka/Redpanda with drop metric; key by <code>short_code</code> for ordering per link.</li>
+          <li><strong>Stream processor:</strong> Flink/Kafka Streams job for bot flagging, GeoIP, UA parsing, IP hashing, and 1m/1h/1d rollups into ClickHouse/Druid/Pinot.</li>
+          <li><strong>Consumers:</strong> idempotent writes (event IDs or upsert), HLL sketches for uniques, CMS/heap for real-time top-K.</li>
+          <li><strong>Failure test:</strong> kill the broker mid-load; assert 0% redirect errors and that the consumer catches up after restart without duplicating counters (or with bounded accepted error).</li>
+        </ul>
+      </section>
+
+      <section id="v4">
+        <h2>5. v4 — Production Hardening</h2>
+        <p>Goal: survive dependency failures, abuse, and viral traffic spikes.</p>
+        <ul>
+          <li><strong>Edge worker:</strong> rate limiting (sliding window / token bucket) by IP/API key/ASN, abuse blocklist check, bot filtering, CDN caching with purge hooks.</li>
+          <li><strong>Abuse workflow:</strong> threat-feed checks at creation, async sandbox scanning, takedown = DB status + L2 DEL + L1 pub/sub invalidation + CDN purge.</li>
+          <li><strong>Resilience:</strong> circuit breakers per dependency (Redis, DB, threat feed), bulkhead concurrency caps, stale-if-error serving, load shedding on cold misses.</li>
+          <li><strong>Chaos tests:</strong> Redis down; Redis down + 80% hot-key spike; DB latency injection; Kafka outage; 404 flood. Assert no cascading failure and hot cached redirects keep serving.</li>
+        </ul>
+        <div class="callout callout-ok">
+          <strong class="callout-title">Definition of Done for v4</strong>
+          With Redis unavailable and 80% of traffic hitting one link, redirects for the hot link still succeed from L1, DB
+          load stays below its safe concurrency cap, no 5xx storm occurs, and normal service resumes automatically once
+          dependencies recover.
+        </div>
+      </section>
+
+      <section id="verification">
+        <h2>6. Verification Toolkit</h2>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Layer</th>
+                <th>What to Measure</th>
+                <th>Healthy Signal</th>
+                <th>Failure Signal</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>Redirect path</strong></td><td>p50/p99 latency, 5xx rate, 302 share</td><td>p99 &lt;10 ms, 0% 5xx</td><td>p99 spikes with miss ratio or DB QPS</td></tr>
+              <tr><td><strong>Cache</strong></td><td>L1/L2 hit ratio, evictions, Redis errors</td><td>hit ratio matches working-set model</td><td>hit ratio drops; Redis timeouts add latency</td></tr>
+              <tr><td><strong>Origin DB</strong></td><td>QPS, p99 query time, active connections, replication lag</td><td>flat QPS under traffic growth</td><td>QPS tracks request rate (cache broken)</td></tr>
+              <tr><td><strong>Analytics</strong></td><td>produce drop rate, consumer lag, rollup freshness, bot share</td><td>lag &lt; minutes, drops ~0 normally</td><td>broker down → redirects affected (bad coupling)</td></tr>
+              <tr><td><strong>Security</strong></td><td>429 rate, abuse quarantine count, purge latency</td><td>limits enforced at edge, purge &lt; seconds</td><td>404 flood raises DB QPS; stale takedowns</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Test layers</h3>
+        <ul>
+          <li><strong>Unit:</strong> URL validation, codec (Base62/Feistel round-trip), cache key/negative-cache logic, rate limiter algorithm.</li>
+          <li><strong>Integration:</strong> API + DB + Redis with real containers (Testcontainers); singleflight behavior; invalidation propagation.</li>
+          <li><strong>Load:</strong> k6/wrk profiles for 99:1, 404 flood, hot-key skew, creation burst.</li>
+          <li><strong>Chaos:</strong> fault injection (Toxiproxy/Chaos Mesh) for Redis/Kafka/DB latency and outages; assert fallback paths.</li>
+          <li><strong>Security:</strong> SSRF against metadata/internal IPs, open redirect, alias enumeration, homograph domains, rate-limit bypass attempts.</li>
+        </ul>
+      </section>
+
+      <section id="labs">
+        <h2>7. Interactive Labs</h2>
+
+        <!-- LAB 1 -->
+        <div class="lab-card" id="ready-lab">
+          <div class="lab-header">
+            <h4 class="lab-title">Lab 1: Milestone Readiness Checklist</h4>
+            <span class="badge">Check what you've actually built</span>
+          </div>
+          <div class="pill-row" style="display:block; line-height:1.9;">
+            <div><strong>v1 — Correct Core</strong></div>
+            <label><input type="checkbox" class="readiness-check" data-group="v1" /> RFC 3986 validation, SSRF/loop rejection, length caps implemented</label><br />
+            <label><input type="checkbox" class="readiness-check" data-group="v1" /> <code>302</code> + Cache-Control + <code>HEAD</code>/<code>410</code> semantics</label><br />
+            <label><input type="checkbox" class="readiness-check" data-group="v1" /> Case-sensitive composite unique index + 0 collisions in 1M test</label>
+            <div style="margin-top:8px;"><strong>v2 — High-Speed Reads</strong></div>
+            <label><input type="checkbox" class="readiness-check" data-group="v2" /> L1 + Redis cache-aside with negative 404 caching</label><br />
+            <label><input type="checkbox" class="readiness-check" data-group="v2" /> singleflight + Bloom filter implemented</label><br />
+            <label><input type="checkbox" class="readiness-check" data-group="v2" /> k6 99:1 test shows p99 &lt;10ms and flat DB QPS under 404 flood</label>
+            <div style="margin-top:8px;"><strong>v3 — Async Analytics</strong></div>
+            <label><input type="checkbox" class="readiness-check" data-group="v3" /> Non-blocking Kafka emit with bounded buffer + drop metric</label><br />
+            <label><input type="checkbox" class="readiness-check" data-group="v3" /> Enrichment + 1m/1h/1d rollups with HLL/CMS</label><br />
+            <label><input type="checkbox" class="readiness-check" data-group="v3" /> Kafka-kill test: 0% redirect errors and clean recovery</label>
+            <div style="margin-top:8px;"><strong>v4 — Production Hardening</strong></div>
+            <label><input type="checkbox" class="readiness-check" data-group="v4" /> Edge rate limiting + bot filter + abuse blocklist</label><br />
+            <label><input type="checkbox" class="readiness-check" data-group="v4" /> Takedown: DB + L2 + L1 invalidation + CDN purge</label><br />
+            <label><input type="checkbox" class="readiness-check" data-group="v4" /> Redis-down + 80% hot-key chaos test passes without cascade</label>
+          </div>
+          <div class="lab-grid" id="readyOutput"></div>
+          <div class="bar-chart" id="readyBars"></div>
+          <div id="readyStatus"></div>
+        </div>
+
+        <!-- LAB 2 -->
+        <div class="lab-card" id="est-lab">
+          <div class="lab-header">
+            <h4 class="lab-title">Lab 2: Architecture Latency &amp; DB Load Estimator</h4>
+            <span class="badge">v1 → v4 scale model</span>
+          </div>
+          <div class="range-row">
+            <label for="estQps">Redirect QPS</label>
+            <input type="range" id="estQps" min="1000" max="200000" step="1000" value="50000" />
+            <span class="range-val" id="estQpsVal">50,000 req/s</span>
+          </div>
+          <div class="range-row">
+            <label for="estHit">Cache hit ratio</label>
+            <input type="range" id="estHit" min="0" max="99.5" step="0.5" value="95" />
+            <span class="range-val" id="estHitVal">95.0% cache hit</span>
+          </div>
+          <div class="range-row">
+            <label for="estDbLat">DB p99 latency</label>
+            <input type="range" id="estDbLat" min="5" max="100" step="5" value="20" />
+            <span class="range-val" id="estDbLatVal">20 ms DB latency</span>
+          </div>
+          <div class="lab-grid" id="estOutput"></div>
+          <div class="bar-chart" id="estBars"></div>
+          <div id="estStatus"></div>
+        </div>
+
+        <!-- LAB 3 -->
+        <div class="lab-card" id="chaos-lab">
+          <div class="lab-header">
+            <h4 class="lab-title">Lab 3: Chaos Scenario Validation</h4>
+            <span class="badge">Acceptance criteria</span>
+          </div>
+          <div class="pill-row" id="chaosScenarios">
+            <button class="pill active" type="button" data-scenario="kafka">Kill Kafka mid-load</button>
+            <button class="pill" type="button" data-scenario="redis">Redis down + hot key</button>
+            <button class="pill" type="button" data-scenario="flood">404 flood</button>
+            <button class="pill" type="button" data-scenario="collision">1M ID allocation</button>
+          </div>
+          <div class="lab-grid" id="chaosOutput"></div>
+          <div id="chaosStatus"></div>
+        </div>
+      </section>
+
+      <section id="checkpoint">
+        <h2>8. Phase 7 Checkpoint (Self-Test)</h2>
+
+        <div class="qa-item">
+          <strong>1. Ordering:</strong> Why build v1 (DB-only) before adding Redis, instead of starting with the full architecture?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              Starting DB-only forces you to get the invariants right first: URL validation semantics, key uniqueness/collation, redirect status/caching headers, expiry/revocation. If you add caching and analytics immediately, bugs in these semantics are masked or confounded by cache staleness and async pipelines. It also gives you a performance baseline: you can measure DB load and prove the cache reduces it, rather than guessing.
+            </div>
+          </details>
+        </div>
+
+        <div class="qa-item">
+          <strong>2. 404 flood:</strong> During the v2 load test, total request rate rises 10× but DB QPS rises proportionally. Which components would you inspect?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              Likely the 404 flood is bypassing cache and Bloom filtering: inspect (1) whether negative 404 responses are being cached and for how long, (2) whether the Bloom filter is populated from the full valid code set and checked before DB, (3) whether the load test's codes are actually distinct (unique random codes defeat simple negative cache reuse, which Bloom should still absorb), (4) cache hit ratio metrics, and (5) whether singleflight is disabled. Fix path: Bloom filter of all valid codes at edge/L1 plus short-TTL negative cache; confirm DB QPS stays flat.
+            </div>
+          </details>
+        </div>
+
+        <div class="qa-item">
+          <strong>3. Kafka-kill test:</strong> The Kafka outage test fails because redirect p99 spikes when the broker is down. What is wrong with the design?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              Analytics emission is coupled to the request path—the app is likely doing a synchronous/bounded-wait produce (or retrying) inline. Move emission to a background task/channel with a bounded buffer, short timeout, or fire-and-forget with drop metrics; if the broker is unavailable, drop/sample events rather than delaying or failing the redirect. Redirect latency must be unchanged during broker outages.
+            </div>
+          </details>
+        </div>
+
+        <div class="qa-item">
+          <strong>4. Hot-key chaos:</strong> Redis is down and 80% of traffic hits one link. Which components keep the service up, and what metric proves it?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              Per-pod L1 cache serves the hot link (with jittered short TTL, so not all pods expire simultaneously); the Redis circuit breaker opens and fails fast instead of timing out on each request; a bulkhead/concurrency cap on DB queries prevents cold-miss traffic from saturating the DB, with stale-if-error or load shedding if needed. Proof: hot-link redirect success ~100% and p99 low while Redis is down, DB QPS bounded below its safe cap, and automatic recovery when Redis returns (half-open probes close the breaker).
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <nav class="pager" aria-label="Phase navigation">
+        <a href="phase-6.html">
+          <span class="pager-label">&larr; Previous</span>
+          <span class="pager-title">Phase 6: Security, Abuse Prevention &amp; Multi-Region Reliability</span>
+        </a>
+        <a class="next" href="url-shortener.html">
+          <span class="pager-label">Back to Hub &rarr;</span>
+          <span class="pager-title">All Phases &amp; Roadmap</span>
+        </a>
+      </nav>
+    </main>
+  </div>
+
+  <script src="assets/app.js"></script>
+  <script src="assets/phase-7.js"></script>
+</body>
+</html>

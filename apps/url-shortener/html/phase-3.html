@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Phase 3: Storage Modeling, Indexing &amp; Partitioning — URL Shortener Wiki</title>
+  <link rel="stylesheet" href="../../assets/style.css" />
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="progress-bar" id="progressBar"></div>
+    <div class="topbar-inner">
+      <div class="breadcrumbs">
+        <a href="../../index.html">System Design Notes</a>
+        <span>/</span>
+        <a href="index.html">URL Shortener</a>
+        <span>/</span>
+        <strong>Phase 3: Storage Modeling, Indexing &amp; Partitioning</strong>
+        <span class="badge">Phase 3 of 7</span>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn" id="themeToggle" type="button">Dark mode</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="sidebar-box">
+        <p class="sidebar-title">Contents</p>
+        <input class="toc-search" id="tocSearch" type="search" placeholder="Filter sections..." aria-label="Filter sections" />
+        <ul class="toc" id="tocList">
+          <li><a href="#overview">Overview</a></li>
+          <li><a href="#schema">1. Schema &amp; Collation Traps</a></li>
+          <li><a href="#engines">2. B-Tree vs LSM-Tree</a></li>
+          <li><a href="#sharding">3. Sharding &amp; Partitioning</a></li>
+          <li><a href="#ttl">4. TTL &amp; Cold Archival</a></li>
+          <li><a href="#labs">5. Interactive Labs</a></li>
+          <li><a href="#checkpoint">6. Phase 3 Checkpoint</a></li>
+        </ul>
+        <nav class="phase-nav" aria-label="All phases">
+          <p class="sidebar-title">All Phases</p>
+          <a href="phase-1.html"><span>HTTP, URL &amp; Protocol</span><span class="pnum">01</span></a>
+          <a href="phase-2.html"><span>Short Codes &amp; Key Space</span><span class="pnum">02</span></a>
+          <a class="current" href="phase-3.html"><span>Storage &amp; Partitioning</span><span class="pnum">03</span></a>
+          <a href="phase-4.html"><span>Read Scaling &amp; Caching</span><span class="pnum">04</span></a>
+          <a href="phase-5.html"><span>Analytics Pipelines</span><span class="pnum">05</span></a>
+          <a href="phase-6.html"><span>Security &amp; Multi-Region</span><span class="pnum">06</span></a>
+          <a href="phase-7.html"><span>Build &amp; Verification</span><span class="pnum">07</span></a>
+        </nav>
+      </div>
+    </aside>
+
+    <main class="article">
+      <div class="wiki-header">
+        <span class="badge">Phase 3 · Data Layer</span>
+        <h1>Storage Modeling, Indexing &amp; Partitioning</h1>
+        <p class="lead">
+          URL shorteners are read-dominated key-value workloads with one tricky extra access pattern: users need to
+          manage links by owner. This phase covers the schema traps, storage engine choice, sharding strategy, and
+          lifecycle management that make 100:1–1000:1 reads cheap.
+        </p>
+      </div>
+
+      <section id="overview" class="clearfix">
+        <aside class="infobox" aria-label="Phase 3 Summary">
+          <div class="infobox-header">Phase 3 Quick Reference</div>
+          <table>
+            <tr><th>Primary Lookup</th><td><code>(domain_id, short_code)</code></td></tr>
+            <tr><th>Shard Key</th><td><code>short_code</code> (or hash)</td></tr>
+            <tr><th>Collation</th><td><code>utf8mb4_bin</code> / Postgres <code>C</code></td></tr>
+            <tr><th>Workload</th><td>99:1 to 1000:1 read:write</td></tr>
+            <tr><th>Engine Archetypes</th><td>B-Tree (Postgres) vs LSM (RocksDB/Cassandra)</td></tr>
+            <tr><th>Expiry</th><td>Lazy check on read + async purge</td></tr>
+          </table>
+        </aside>
+
+        <p>
+          At small scale, one PostgreSQL table with a unique index on <code>short_code</code> is the entire data layer.
+          As you scale, three questions dominate design reviews: how is the redirect lookup keyed and hashed, how do you
+          serve per-user dashboards without scatter-gathering every shard, and how do you expire or archive billions of
+          rows without stalling writes.
+        </p>
+      </section>
+
+      <section id="schema">
+        <h2>1. Schema &amp; Collation Traps</h2>
+        <p>
+          A short code is a case-sensitive identifier. MySQL's default collation (<code>utf8mb4_0900_ai_ci</code>) is
+          case-insensitive and accent-insensitive—so <code>AbC123</code> and <code>abc123</code> will violate a unique
+          index and get treated as the same key. That silently breaks Base62 code space and randomizes which link wins.
+        </p>
+
+        <pre><code>-- PostgreSQL: use C collation (binary) for short_code
+CREATE TABLE urls (
+  id           BIGSERIAL PRIMARY KEY,
+  short_code   VARCHAR(16) COLLATE "C" NOT NULL,
+  domain_id    BIGINT NOT NULL DEFAULT 0,
+  long_url     TEXT NOT NULL,
+  owner_id     BIGINT NOT NULL,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  expires_at   TIMESTAMPTZ,
+  status       SMALLINT NOT NULL DEFAULT 1,  -- 1=active, 2=revoked
+  CONSTRAINT uq_code UNIQUE (domain_id, short_code)
+);
+CREATE INDEX idx_owner_created ON urls (owner_id, created_at DESC);
+
+-- MySQL: force case-sensitive binary collation
+-- short_code VARCHAR(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL</code></pre>
+
+        <ul>
+          <li><strong>Unique index is authorization of uniqueness:</strong> never rely solely on an existence check followed by an insert; concurrent writes race.</li>
+          <li><strong>Composite domain key:</strong> <code>UNIQUE(domain_id, short_code)</code> lets <code>go.acme.com/pricing</code> and <code>go.beta.com/pricing</code> coexist.</li>
+          <li><strong>Owner index:</strong> dashboard queries (<code>WHERE owner_id = ? ORDER BY created_at DESC</code>) need their own index or secondary store; they are not covered by the short-code primary key.</li>
+          <li><strong>Row width:</strong> <code>long_url</code> is unbounded text in practice; cap it (Phase 1) and consider storing the full URL in an overflow/blob table if rows are wide and hot.</li>
+        </ul>
+
+        <div class="callout callout-warn">
+          <strong class="callout-title">Collation Pitfalls Checklist</strong>
+          <ul>
+            <li>MySQL: <code>utf8mb4_bin</code> (case-sensitive, byte-wise).</li>
+            <li>Postgres: <code>COLLATE "C"</code> on the column and the unique index.</li>
+            <li>Don't let <code>TRIM</code>/trailing-space semantics merge distinct codes; avoid trailing whitespace characters in the alphabet.</li>
+            <li>Application comparisons must match the database collation—avoid locale-aware lowercase transforms before lookup.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section id="engines">
+        <h2>2. Storage Engines: B-Tree vs LSM-Tree</h2>
+        <p>
+          The redirect workload is a point lookup by short code with very high read:write ratio. But writes are inserts of
+          random keys, which is the worst case for a traditional B-Tree index. The two major engine families trade off
+          differently.
+        </p>
+
+        <div class="diagram">            B-TREE (PostgreSQL / InnoDB)              LSM-TREE (RocksDB / Cassandra / ScyllaDB)
+            ────────────────────────────              ──────────────────────────────────────────
+  read  →  root → internal → leaf page       read  →  memtable → L0 → L1..Ln (+ Bloom filters)
+           (predictable 1 path, cached)               (may probe multiple levels, bloom skips)
+  write →  in-place update + WAL             write →  append WAL + memtable (sequential)
+           random page splits on random keys          then flush immutable SSTables; compaction
+  space →  ~1x + fragmentation               space →  ~1x to 2x during compaction
+  best  →  read-heavy, in-place updates,     best  →  write-heavy ingest, high random insert
+           rich queries, smaller working set          throughput, append-mostly workloads</div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Dimension</th>
+                <th>B-Tree (PostgreSQL/InnoDB)</th>
+                <th>LSM-Tree (RocksDB/Cassandra/DynamoDB)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>Point read</td><td>One traversal, ~2–4 page accesses, page cache friendly.</td><td>Memtable miss → Bloom filter avoids most SSTable reads; worst case multiple levels.</td></tr>
+              <tr><td>Random insert</td><td>Page split + random I/O; index fragmentation.</td><td>Sequential WAL/memtable append; compaction rewrites in background.</td></tr>
+              <tr><td>Write amplification</td><td>~1–3x (WAL + page writes).</td><td>~10–30x from leveled compaction (varies by config).</td></tr>
+              <tr><td>Space amplification</td><td>Low (plus fragmentation/Bloat).</td><td>Higher; needs headroom for compaction.</td></tr>
+              <tr><td>Secondary index</td><td>Native, transactional, easy range scans.</td><td>Often materialized or GSI; range scans on partition key only.</td></tr>
+              <tr><td>Operational fit</td><td>Simpler consistency, strong transactions, mature backups.</td><td>Horizontal scale and write throughput; tuning compaction is a real job.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          For a <strong>v1/v2</strong> shortener at moderate scale, PostgreSQL with a small working set in memory is
+          usually the right call: the redirect read path is served from cache anyway (Phase 4). Move to an LSM store when
+          write ingest, multi-region active-active, or very large datasets make B-Tree random inserts the bottleneck.
+        </p>
+      </section>
+
+      <section id="sharding">
+        <h2>3. Sharding &amp; Partitioning</h2>
+        <p>
+          The primary access pattern is point lookup by <code>short_code</code>: sharding on a hash of
+          <code>(domain_id, short_code)</code> spreads load evenly and makes redirects touch exactly one shard.
+        </p>
+
+        <h3>The secondary-access problem</h3>
+        <p>
+          The product also needs "list my links" and "delete link by id" keyed by <code>owner_id</code>. If data is
+          sharded by <code>short_code</code>, an owner's links are scattered across every shard. Three options:
+        </p>
+        <ol>
+          <li><strong>Scatter-gather:</strong> query all shards in parallel and merge. Simple, but latency grows with shard count and fans out load on every dashboard request.</li>
+          <li><strong>Global secondary index (GSI) / denormalized owner table:</strong> maintain a second table/collection keyed by <code>owner_id</code> (or shard a separate "link ids by owner" index by <code>owner_id</code>). Dashboard reads hit one shard; creation dual-writes both tables (or uses an outbox for async indexing).</li>
+          <li><strong>Shard by owner:</strong> all links belong to one owner, so owner queries are single-shard—but redirects by code need a global code→owner mapping, which just moves the scatter problem to the hottest path. Almost always the wrong trade.</li>
+        </ol>
+
+        <div class="callout">
+          <strong class="callout-title">Dual-Write Failure Modes</strong>
+          If you write the main <code>urls</code> table and the owner index separately, a crash between writes creates an
+          inconsistent view. Prefer a transactional outbox or change-data-capture (CDC) stream into the owner index, with
+          idempotent upserts and a rebuild path. Accumulate the real owner listing from the secondary store, but treat the
+          primary key lookup as the source of truth for redirects.
+        </div>
+
+        <h3>Consistent hashing &amp; virtual nodes</h3>
+        <p>
+          Simple <code>hash(key) % N</code> remaps almost every key when N changes. Consistent hashing places each shard at
+          multiple points on a hash ring; adding/removing a shard only moves keys in the adjacent arcs. Virtual nodes
+          (e.g., 100–200 per physical shard) smooth load distribution and shrink movement further.
+        </p>
+        <div class="diagram">              hash ring (0 .. 2^32-1)
+                          ┌─────────┐
+                 shard-A ─┤ ●   ●   ●
+                          │   ┌───┐ │
+          key → hash →    │   │ ● │ │   ● = vnode position
+                          │   └───┘ │
+                 shard-C ─┤ ●   ●   ●
+                          │         │
+                 shard-B ─┤ ●   ●   ●
+                          └─────────┘
+  key maps clockwise to the next vnode; only arcs adjacent to a
+  joined/leaving node move.</div>
+      </section>
+
+      <section id="ttl">
+        <h2>4. TTL, Expiry &amp; Cold Archival</h2>
+        <p>
+          Links can expire, be revoked, or simply become cold. Deleting every expired row inline on the read path would
+          add write pressure to the hottest lookup—do this lazily and asynchronously.
+        </p>
+        <ul>
+          <li><strong>Lazy expiration on read:</strong> the redirect path checks <code>expires_at</code> (or the cached expiry) and returns <code>410 Gone</code>. Optionally enqueue an async delete event; never synchronously delete from the GET hot path unless the store's native TTL does it efficiently.</li>
+          <li><strong>Native TTL:</strong> DynamoDB TTL, Cassandra <code>default_time_to_live</code>, or Redis TTL for cached rows; databases handle reclamation in background compaction/sweeps. Remember TTL deletion is not immediate—always check expiry semantics at read time.</li>
+          <li><strong>Time partitioning:</strong> partition the table by creation month; dropping/archiving old partitions is O(1) metadata work instead of billions of row deletes.</li>
+          <li><strong>Cold archival:</strong> export expired/revoked rows to object storage (Parquet in S3/GCS) for compliance and analytics before dropping them. Keep a tombstone or status flag so takedowns remain permanent.</li>
+          <li><strong>Revocation is not expiry:</strong> abuse takedowns must be immediate and permanent. Store status separately and propagate through cache invalidation (Phase 4).</li>
+        </ul>
+      </section>
+
+      <section id="labs">
+        <h2>5. Interactive Labs</h2>
+
+        <!-- LAB 1 -->
+        <div class="lab-card" id="col-lab">
+          <div class="lab-header">
+            <h4 class="lab-title">Lab 1: Collation &amp; Case-Sensitivity Checker</h4>
+            <span class="badge">Unique-index trap</span>
+          </div>
+          <div class="input-row">
+            <input class="text-input" id="colA" type="text" value="AbC123" aria-label="Code A" />
+            <input class="text-input" id="colB" type="text" value="abc123" aria-label="Code B" />
+            <select class="select-input" id="colRule" aria-label="Collation rule">
+              <option value="bin">utf8mb4_bin / Postgres C</option>
+              <option value="ci_ai">utf8mb4_0900_ai_ci (MySQL default)</option>
+            </select>
+          </div>
+          <div class="lab-grid" id="colOutput"></div>
+          <div id="colStatus"></div>
+        </div>
+
+        <!-- LAB 2 -->
+        <div class="lab-card" id="eng-lab">
+          <div class="lab-header">
+            <h4 class="lab-title">Lab 2: B-Tree vs LSM-Tree Workload Estimator</h4>
+            <span class="badge">Relative cost model</span>
+          </div>
+          <div class="range-row">
+            <label for="engReads">Read share</label>
+            <input type="range" id="engReads" min="10" max="100" step="1" value="95" />
+            <span class="range-val" id="engReadsVal">95% read / 5% write</span>
+          </div>
+          <div class="range-row">
+            <label for="engRandom">Random keys</label>
+            <input type="range" id="engRandom" min="0" max="100" step="1" value="70" />
+            <span class="range-val" id="engRandomVal">70% random keys</span>
+          </div>
+          <div class="lab-grid" id="engOutput"></div>
+          <div class="bar-chart" id="engBars"></div>
+          <div id="engStatus"></div>
+        </div>
+
+        <!-- LAB 3 -->
+        <div class="lab-card" id="shard-lab">
+          <div class="lab-header">
+            <h4 class="lab-title">Lab 3: Shard Router &amp; Lookup Fan-Out</h4>
+            <span class="badge">short_code hash sharding</span>
+          </div>
+          <div class="input-row">
+            <input class="text-input" id="shShort" type="text" value="abc123" aria-label="Short code" />
+            <input class="text-input" id="shOwner" type="text" value="user_42" aria-label="Owner id" />
+            <select class="select-input" id="shShards" aria-label="Shard count">
+              <option value="4">4 shards</option>
+              <option value="8" selected>8 shards</option>
+              <option value="16">16 shards</option>
+              <option value="64">64 shards</option>
+            </select>
+          </div>
+          <div class="lab-grid" id="shOutput"></div>
+          <div id="shStatus"></div>
+        </div>
+      </section>
+
+      <section id="checkpoint">
+        <h2>6. Phase 3 Checkpoint (Self-Test)</h2>
+
+        <div class="qa-item">
+          <strong>1. Collation bug:</strong> A customer reports that two different links, <code>/Promo</code> and <code>/promo</code>, cannot both exist and one create call fails with a duplicate-key error. What is the root cause and fix?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              The database column uses a case-insensitive collation (MySQL's default <code>utf8mb4_0900_ai_ci</code> or a similar CI collation). The unique index treats both strings as equal. Fix by defining <code>short_code</code> with a binary/case-sensitive collation (<code>utf8mb4_bin</code> for MySQL or <code>COLLATE "C"</code> for PostgreSQL) at both column and index level, then rebuild the index.
+            </div>
+          </details>
+        </div>
+
+        <div class="qa-item">
+          <strong>2. Shard fan-out:</strong> You shard by <code>short_code</code>. Dashboard queries by <code>owner_id</code> are becoming slow as you grow from 16 to 64 shards. What are the trade-offs of scatter-gather vs. a secondary owner index?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              Scatter-gather fans out to all 64 shards per dashboard request, burns read capacity on non-matching shards, and has p99 latency bounded by the slowest shard. A secondary index/table keyed by <code>owner_id</code> makes dashboard queries single-shard but adds a write path (dual-write or CDC/outbox), eventual consistency, and rebuild tooling. For high-QPS dashboards, the secondary index is usually worth it; for admin-only queries, scatter-gather may be acceptable.
+            </div>
+          </details>
+        </div>
+
+        <div class="qa-item">
+          <strong>3. Write amplification:</strong> Your team proposes moving from PostgreSQL to RocksDB for a workload that is 99.5% point reads. What is the main risk, and what would you verify first?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              A read-dominated workload doesn't benefit much from LSM's sequential write path; LSM may add multi-level read probes, compaction-induced latency tail spikes, and higher space amplification (compaction headroom). Verify read p99 under compaction, Bloom filter hit rate, and whether the current bottleneck is truly writes/random inserts—not cache misses, which Phase 4's cache layer is designed to absorb.
+            </div>
+          </details>
+        </div>
+
+        <div class="qa-item">
+          <strong>4. Expiry:</strong> Why shouldn't the <code>GET /{code}</code> handler run <code>DELETE FROM urls WHERE short_code=?</code> synchronously when a link is expired? What should it do instead?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              Deleting synchronously turns every expired-link read (including crawler storms and malicious repeat hits) into a write, adding lock contention and write amplification to the hottest path. Instead, return <code>410 Gone</code> based on the expiry timestamp (from cache or the row), still cache the negative result briefly, and emit an async event for a background worker or rely on native TTL/time-partition drops to reclaim space.
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <nav class="pager" aria-label="Phase navigation">
+        <a href="phase-2.html">
+          <span class="pager-label">&larr; Previous</span>
+          <span class="pager-title">Phase 2: Short Code Generation &amp; Key-Space Math</span>
+        </a>
+        <a class="next" href="phase-4.html">
+          <span class="pager-label">Next &rarr;</span>
+          <span class="pager-title">Phase 4: Extreme Read Scaling &amp; Caching Architecture</span>
+        </a>
+      </nav>
+    </main>
+  </div>
+
+  <script src="assets/app.js"></script>
+  <script src="assets/phase-3.js"></script>
+</body>
+</html>

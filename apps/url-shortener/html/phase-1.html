@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Phase 1: HTTP, URL &amp; Protocol Fundamentals — URL Shortener Wiki</title>
+  <link rel="stylesheet" href="../../assets/style.css" />
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="progress-bar" id="progressBar"></div>
+    <div class="topbar-inner">
+      <div class="breadcrumbs">
+        <a href="../../index.html">System Design Notes</a>
+        <span>/</span>
+        <a href="index.html">URL Shortener</a>
+        <span>/</span>
+        <strong>Phase 1: HTTP, URL &amp; Protocol Fundamentals</strong>
+        <span class="badge">Phase 1 of 7</span>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn" id="themeToggle" type="button">Dark mode</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="sidebar-box">
+        <p class="sidebar-title">Contents</p>
+        <input class="toc-search" id="tocSearch" type="search" placeholder="Filter sections..." aria-label="Filter sections" />
+        <ul class="toc" id="tocList">
+          <li><a href="#overview">Overview</a></li>
+          <li>
+            <a href="#url-anatomy">1. URL Anatomy &amp; RFC 3986</a>
+            <ul class="toc toc-sub">
+              <li><a href="#validation-rules">Validation &amp; Security</a></li>
+              <li><a href="#normalization">Normalization Traps</a></li>
+              <li><a href="#punycode">IDN &amp; Punycode</a></li>
+              <li><a href="#url-lab">Lab: URL Inspector</a></li>
+            </ul>
+          </li>
+          <li>
+            <a href="#redirect-semantics">2. HTTP Redirect Semantics</a>
+            <ul class="toc toc-sub">
+              <li><a href="#status-codes">301 vs 302 vs 307 vs 308</a></li>
+              <li><a href="#cache-control">Browser vs CDN Caching</a></li>
+              <li><a href="#redirect-edge-cases">HEAD &amp; Referrer-Policy</a></li>
+              <li><a href="#redirect-lab">Lab: Redirect Simulator</a></li>
+            </ul>
+          </li>
+          <li><a href="#custom-domains">3. Custom Domains &amp; TLS</a></li>
+          <li>
+            <a href="#api-semantics">4. API &amp; Product Semantics</a>
+            <ul class="toc toc-sub">
+              <li><a href="#dedup-vs-isolation">1:1 Dedup vs N:1 Isolation</a></li>
+              <li><a href="#api-contract">REST Contract</a></li>
+            </ul>
+          </li>
+          <li><a href="#checkpoint">5. Phase 1 Checkpoint</a></li>
+        </ul>
+        <nav class="phase-nav" aria-label="All phases">
+          <p class="sidebar-title">All Phases</p>
+          <a class="current" href="phase-1.html"><span>HTTP, URL &amp; Protocol</span><span class="pnum">01</span></a>
+          <a href="phase-2.html"><span>Short Codes &amp; Key Space</span><span class="pnum">02</span></a>
+          <a href="phase-3.html"><span>Storage &amp; Partitioning</span><span class="pnum">03</span></a>
+          <a href="phase-4.html"><span>Read Scaling &amp; Caching</span><span class="pnum">04</span></a>
+          <a href="phase-5.html"><span>Analytics Pipelines</span><span class="pnum">05</span></a>
+          <a href="phase-6.html"><span>Security &amp; Multi-Region</span><span class="pnum">06</span></a>
+          <a href="phase-7.html"><span>Build &amp; Verification</span><span class="pnum">07</span></a>
+        </nav>
+      </div>
+    </aside>
+
+    <main class="article">
+      <div class="wiki-header">
+        <span class="badge">Phase 1 · Protocol &amp; Edge Layer</span>
+        <h1>HTTP, URL &amp; Protocol Fundamentals</h1>
+        <p class="lead">
+          Before designing short-code generators or sharded databases, master what happens on the wire:
+          RFC 3986 parsing, SSRF/XSS boundaries, HTTP redirect caching semantics, custom-domain routing, and API idempotency.
+        </p>
+      </div>
+
+      <section id="overview" class="clearfix">
+        <aside class="infobox" aria-label="Phase 1 Summary">
+          <div class="infobox-header">Phase 1 Quick Reference</div>
+          <table>
+            <tr><th>Scope</th><td>HTTP, URLs, TLS, API Contract</td></tr>
+            <tr><th>Primary RFCs</th><td>RFC 3986 (URI), RFC 9110 (HTTP), IDNA 2008</td></tr>
+            <tr><th>Default Redirect</th><td><code>302 Found</code> + <code>max-age=0</code></td></tr>
+            <tr><th>Lookup Key</th><td><code>(domain_id, short_code)</code></td></tr>
+            <tr><th>Link Model</th><td>N:1 isolated + <code>Idempotency-Key</code></td></tr>
+            <tr><th>Core Threats</th><td>XSS schemes, SSRF, Homographs, Redirect loops</td></tr>
+          </table>
+        </aside>
+
+        <p>
+          Most tutorials start a URL shortener at Base62 encoding and Redis. In production systems,
+          a large share of subtle bugs, security incidents, and broken analytics happen <strong>before a database query ever runs</strong>—right at the HTTP and URL parsing boundary.
+        </p>
+        <p>
+          Phase 1 establishes the correctness and security invariants that every downstream layer (key generation, storage, caching, and analytics) relies on.
+        </p>
+      </section>
+
+      <section id="url-anatomy">
+        <h2>1. URL Anatomy, Parsing &amp; Security Boundaries (RFC 3986)</h2>
+        <p>Every incoming URL follows the RFC 3986 generic syntax:</p>
+        <pre><code>https://user:pass@example.com:8443/path/to/page?a=1&amp;b=2#section
+\___/   \_______/ \_________/ \__/ \___________/ \_____/ \_____/
+scheme  userinfo     host     port     path       query  fragment</code></pre>
+
+        <h3 id="validation-rules">1.1 Validation Rules (What Must Be Rejected)</h3>
+        <p>
+          Never validate URLs with a naive regex. Always parse with a strict standards-compliant parser
+          (<code>urllib.parse</code>, <code>java.net.URI</code>, Go <code>net/url</code>, or WHATWG <code>new URL()</code>), then enforce four boundaries:
+        </p>
+        <ol>
+          <li>
+            <strong>Strict Scheme Allowlist (<code>http</code>, <code>https</code> only):</strong>
+            Reject <code>javascript:alert(1)</code>, <code>data:text/html,...</code>, and <code>file:///etc/passwd</code>.
+            Allowing arbitrary schemes turns your shortener into an XSS or phishing payload launcher.
+          </li>
+          <li>
+            <strong>Host Presence &amp; SSRF Protection:</strong>
+            If your backend fetches the destination URL (for OpenGraph previews, page titles, or malware inspection),
+            attackers can submit <code>http://169.254.169.254/latest/meta-data/</code> or <code>http://127.0.0.1:8080/admin</code>.
+            Resolve DNS at fetch time and block private/internal IP ranges <strong>after resolution</strong>:
+            <code>10.0.0.0/8</code>, <code>172.16.0.0/12</code>, <code>192.168.0.0/16</code>, <code>127.0.0.0/8</code>, <code>169.254.0.0/16</code>, and IPv6 <code>::1</code> / <code>fc00::/7</code>.
+          </li>
+          <li>
+            <strong>Self-Referential Loop Protection:</strong>
+            Reject URLs whose host matches any of your shortener's own domains (including custom branded domains) to prevent
+            <code>short.ly/a &rarr; short.ly/b &rarr; short.ly/a</code> infinite redirect loops and request amplification.
+          </li>
+          <li>
+            <strong>Length Caps:</strong>
+            Enforce a practical maximum length (typically <code>2,048–4,096</code> characters) to protect memory, index sizes, and older HTTP clients.
+          </li>
+        </ol>
+
+        <div class="callout callout-danger">
+          <strong class="callout-title">Security Pitfall: DNS Rebinding &amp; Wildcard DNS</strong>
+          Checking the hostname string (e.g., <code>host !== "127.0.0.1"</code>) is easily bypassed using
+          <code>127.0.0.1.nip.io</code>, hex/octal IP formats (<code>0x7f000001</code>), or DNS rebinding (TTL=0 changing from a public IP during validation to <code>127.0.0.1</code> during fetch).
+          Always inspect the <em>resolved socket IP</em> at connection time.
+        </div>
+
+        <h3 id="normalization">1.2 Normalization &amp; Canonicalization Traps</h3>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Component</th>
+                <th>Safe to Normalize?</th>
+                <th>Rule &amp; Rationale</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>scheme</code> &amp; <code>host</code></td>
+                <td><strong>Yes</strong></td>
+                <td>Lowercase (<code>HTTPS://EXAMPLE.COM</code> &rarr; <code>https://example.com</code>); DNS and schemes are case-insensitive.</td>
+              </tr>
+              <tr>
+                <td>Default ports</td>
+                <td><strong>Yes</strong></td>
+                <td>Strip <code>:80</code> on <code>http</code> and <code>:443</code> on <code>https</code>.</td>
+              </tr>
+              <tr>
+                <td><code>path</code></td>
+                <td><strong>No</strong></td>
+                <td>Paths are case-sensitive on most origins (<code>/Watch</code> &ne; <code>/watch</code>); trailing slash <code>/blog</code> vs <code>/blog/</code> can differ.</td>
+              </tr>
+              <tr>
+                <td><code>query</code></td>
+                <td><strong>No</strong></td>
+                <td>Keep verbatim; parameter order or repeated keys (<code>?a=1&amp;a=2</code>) may matter to the target server.</td>
+              </tr>
+              <tr>
+                <td><code>#fragment</code></td>
+                <td><strong>Preserve verbatim</strong></td>
+                <td>Browsers never send <code>#fragment</code> to servers over HTTP, <em>but</em> browsers preserve it across a <code>302 Location</code> redirect. Stripping it breaks deep-links.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="punycode">1.3 IDN &amp; Punycode Homograph Attacks</h3>
+        <p>
+          Attackers register lookalike Unicode domains such as <code>https://аpple.com</code> using Cyrillic <code>а</code> (U+0430) instead of Latin <code>a</code> (U+0061).
+          Convert internationalized domain names to ASCII-compatible <strong>Punycode</strong> (<code>xn--pple-43d.com</code>) via IDNA 2008 before storing and checking threat feeds.
+        </p>
+
+        <!-- LAB 1 -->
+        <div class="lab-card" id="url-lab">
+          <div class="lab-header">
+            <h4 class="lab-title">Interactive Lab 1: RFC 3986 URL Anatomy &amp; Validator</h4>
+            <span class="badge">Client-side parser</span>
+          </div>
+          <div class="pill-row" id="urlSamples">
+            <button class="pill active" type="button" data-url="https://EXAMPLE.com:443/Watch?v=dQw4w9WgXcQ#t=42">Valid + Fragment</button>
+            <button class="pill" type="button" data-url="javascript:alert('xss')">XSS Scheme</button>
+            <button class="pill" type="button" data-url="http://169.254.169.254/latest/meta-data/">Cloud Metadata SSRF</button>
+            <button class="pill" type="button" data-url="http://127.0.0.1.nip.io/admin">Wildcard DNS SSRF</button>
+            <button class="pill" type="button" data-url="https://short.ly/abc123">Self-Loop</button>
+            <button class="pill" type="button" data-url="https://аpple.com/login">Homograph (Cyrillic а)</button>
+          </div>
+          <div class="input-row">
+            <input class="text-input" id="urlInput" type="text" value="https://EXAMPLE.com:443/Watch?v=dQw4w9WgXcQ#t=42" />
+            <button class="btn btn-primary" id="inspectBtn" type="button">Inspect</button>
+          </div>
+          <div class="lab-grid" id="urlParsedGrid"></div>
+          <div id="urlStatus"></div>
+        </div>
+      </section>
+
+      <section id="redirect-semantics">
+        <h2>2. HTTP Redirect Semantics &amp; Caching Mechanics</h2>
+
+        <h3 id="status-codes">2.1 <code>301</code> vs <code>302</code> vs <code>307</code> vs <code>308</code></h3>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Status</th>
+                <th>Name</th>
+                <th>Preserves Method &amp; Body?</th>
+                <th>Default Caching Behavior</th>
+                <th>URL Shortener Use Case</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>301</code></td>
+                <td>Moved Permanently</td>
+                <td>No (clients may rewrite <code>POST</code> &rarr; <code>GET</code>)</td>
+                <td><strong>Aggressively cached by browsers</strong> (often indefinitely)</td>
+                <td>Only when target is immutable AND no click analytics are needed</td>
+              </tr>
+              <tr>
+                <td><code>302</code></td>
+                <td>Found</td>
+                <td>No (clients may rewrite <code>POST</code> &rarr; <code>GET</code>)</td>
+                <td>Not cached unless explicit cache headers are sent</td>
+                <td><strong>Standard default</strong>: preserves click analytics &amp; mutability</td>
+              </tr>
+              <tr>
+                <td><code>307</code></td>
+                <td>Temporary Redirect</td>
+                <td><strong>Yes</strong> (<code>POST</code> stays <code>POST</code>)</td>
+                <td>Same as <code>302</code></td>
+                <td>API / webhook short links requiring exact method preservation</td>
+              </tr>
+              <tr>
+                <td><code>308</code></td>
+                <td>Permanent Redirect</td>
+                <td><strong>Yes</strong> (<code>POST</code> stays <code>POST</code>)</td>
+                <td>Same as <code>301</code></td>
+                <td>Permanent API endpoint migrations</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout callout-warn">
+          <strong class="callout-title">Why <code>301</code> Breaks Analytics and Malware Takedowns</strong>
+          If you return <code>301</code> without strict cache-busting headers:
+          <br />1) The browser caches <code>short.ly/abc &rarr; target.com</code> locally on disk.
+          <br />2) Every subsequent click bypasses your server completely—causing silent analytics loss.
+          <br />3) If <code>target.com</code> is later revoked for phishing, users with cached <code>301</code> entries keep redirecting to the malicious destination.
+        </div>
+
+        <h3 id="cache-control">2.2 Controlling Browser vs. CDN Caching Separately</h3>
+        <p>
+          In high-scale deployments, you often want a <strong>CDN edge</strong> (Cloudflare / Fastly) to cache hot redirects for low latency,
+          while forcing <strong>end-user browsers</strong> to always hit the edge so clicks can be counted and takedowns take effect quickly:
+        </p>
+        <pre><code>HTTP/1.1 302 Found
+Location: https://example.com/target
+Cache-Control: public, max-age=0, s-maxage=600</code></pre>
+        <ul>
+          <li><code>max-age=0</code>: Browsers must revalidate with the network on every click (never skip via browser disk cache).</li>
+          <li><code>s-maxage=600</code>: Shared caches (CDN POPs) may cache the redirect for 10 minutes (and purge on link edit/delete).</li>
+        </ul>
+
+        <p>For private, password-protected, or ephemeral links where <strong>nothing</strong> should cache the redirect:</p>
+        <pre><code>Cache-Control: private, no-cache, no-store, must-revalidate</code></pre>
+
+        <h3 id="redirect-edge-cases">2.3 <code>HEAD</code> Requests &amp; <code>Referrer-Policy</code></h3>
+        <ul>
+          <li><strong><code>HEAD /{code}</code>:</strong> Link unfurlers, crawlers, and monitors send <code>HEAD</code>. Return the same <code>302</code> and <code>Location</code> headers with an empty body, and exclude <code>HEAD</code> from human click counts.</li>
+          <li><strong><code>Referrer-Policy</code>:</strong> Without control, clicking a short link inside an internal portal (<code>https://internal.corp/secret-roadmap</code>) can leak the referrer URL to external targets. Configure <code>Referrer-Policy: no-referrer</code> or <code>strict-origin-when-cross-origin</code> as needed.</li>
+        </ul>
+
+        <!-- LAB 2 -->
+        <div class="lab-card" id="redirect-lab">
+          <div class="lab-header">
+            <h4 class="lab-title">Interactive Lab 2: Redirect &amp; Cache-Control Simulator</h4>
+            <span class="badge">Behavior matrix</span>
+          </div>
+          <div class="pill-row" id="statusPills">
+            <button class="pill" type="button" data-code="301">301 Moved Permanently</button>
+            <button class="pill active" type="button" data-code="302">302 Found</button>
+            <button class="pill" type="button" data-code="307">307 Temporary</button>
+            <button class="pill" type="button" data-code="308">308 Permanent</button>
+          </div>
+          <div class="pill-row" id="cachePills">
+            <button class="pill active" type="button" data-cache="edge">public, max-age=0, s-maxage=600</button>
+            <button class="pill" type="button" data-cache="nostore">private, no-store</button>
+            <button class="pill" type="button" data-cache="default">No Cache-Control header</button>
+          </div>
+          <div class="lab-grid" id="redirectOutput"></div>
+        </div>
+      </section>
+
+      <section id="custom-domains">
+        <h2>3. Custom Domains &amp; Automated TLS</h2>
+        <p>
+          Supporting branded customer links (e.g., <code>go.acme.com/pricing</code>) changes your edge routing, TLS stack, and data model:
+        </p>
+        <ol>
+          <li><strong>DNS CNAME:</strong> Customer points <code>go.acme.com &rarr; cname.yourshortener.com</code>.</li>
+          <li><strong>Domain Ownership Verification:</strong> Require a DNS <code>TXT</code> verification token before activating the domain so attackers cannot claim domains they do not own.</li>
+          <li><strong>On-Demand TLS (ACME):</strong> Edge proxies (Caddy, Envoy, Cloudflare for SaaS) issue and renew certificates automatically via ACME HTTP-01 or DNS-01 challenges.</li>
+          <li>
+            <strong>Composite Lookup Key:</strong> Your primary redirect lookup key becomes <code>(domain_id, short_code)</code> instead of <code>short_code</code> alone, allowing <code>go.acme.com/pricing</code> and <code>go.beta.com/pricing</code> to coexist cleanly.
+          </li>
+        </ol>
+      </section>
+
+      <section id="api-semantics">
+        <h2>4. API &amp; Product Semantics</h2>
+
+        <h3 id="dedup-vs-isolation">4.1 1:1 Deduplication vs. N:1 Isolation</h3>
+        <p>
+          If Alice shortens <code>https://news.ycombinator.com</code> and Bob later shortens the same URL, should they receive the same short code?
+        </p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th>Pros</th>
+                <th>Cons / Why It Usually Fails</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>1:1 Deduplication</strong><br />(shared code per URL)</td>
+                <td>Saves storage &amp; key space</td>
+                <td>Leaks analytics across users; Alice deleting or expiring her link breaks Bob's link; blocks per-user custom aliases &amp; metadata.</td>
+              </tr>
+              <tr>
+                <td><strong>N:1 Isolation</strong><br />(distinct code per creation)</td>
+                <td>Full tenant isolation, independent TTLs, per-campaign analytics</td>
+                <td>Slightly more rows; duplicate retries handled via <code>Idempotency-Key</code> instead of URL deduplication.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="api-contract">4.2 Minimal Clean REST Contract</h3>
+        <pre><code>POST /v1/urls
+Idempotency-Key: 9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d
+Content-Type: application/json
+
+{
+  "long_url": "https://example.com/launch?utm_source=email#pricing",
+  "custom_alias": "launch26",
+  "expires_at": "2027-01-01T00:00:00Z"
+}</code></pre>
+        <ul>
+          <li><code>201 Created</code> (new record) or <code>200 OK</code> (safe replay for matching <code>Idempotency-Key</code>).</li>
+          <li><code>400 Bad Request</code> (malformed URL / disallowed scheme), <code>409 Conflict</code> (custom alias already taken), <code>422 Unprocessable Entity</code> (self-loop or blocked domain).</li>
+          <li><code>GET /{code}</code> &rarr; <code>302 Found</code> (active), <code>404 Not Found</code> (never existed), or <code>410 Gone</code> (expired or intentionally revoked—tells crawlers to drop it).</li>
+        </ul>
+      </section>
+
+      <section id="checkpoint">
+        <h2>5. Phase 1 Checkpoint (Self-Test)</h2>
+
+        <div class="qa-item">
+          <strong>1. Bug Hunt:</strong> A user submits <code>https://example.com/search?q=hello#top</code>. Your backend runs <code>url.split('#')[0]</code> before saving. What breaks for the end user?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              The anchor fragment (<code>#top</code>) is stripped permanently. Even though browsers never send <code>#fragment</code> to a server over HTTP, browsers <em>do</em> preserve fragments present in a <code>302 Location</code> header. Stripping it breaks deep-linking to page sections and SPA client-side hash routes (e.g., <code>#/dashboard</code>).
+            </div>
+          </details>
+        </div>
+
+        <div class="qa-item">
+          <strong>2. Header Design:</strong> You want Cloudflare CDN to serve redirects from edge cache for 10 minutes, <em>and</em> you want the user's browser to always hit Cloudflare on every click. What exact <code>Cache-Control</code> header do you send?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              <code>Cache-Control: public, max-age=0, s-maxage=600</code>. Here <code>max-age=0</code> prevents the browser from serving clicks out of local disk cache without revalidation, while <code>s-maxage=600</code> instructs shared CDN caches to store the response for 600 seconds.
+            </div>
+          </details>
+        </div>
+
+        <div class="qa-item">
+          <strong>3. Security:</strong> Someone submits <code>http://127.0.0.1.nip.io/admin</code> to your link-preview fetcher, and your validator only checked <code>url.host != "127.0.0.1"</code> using string matching. Why did SSRF still succeed, and how do you fix it?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              <code>127.0.0.1.nip.io</code> is a valid public wildcard DNS domain that resolves to <code>127.0.0.1</code>, so string matching on the hostname misses it completely. Fix it by resolving DNS and validating the <strong>actual resolved IP address</strong> against private/loopback/link-local CIDR blocks at socket connection time (blocking DNS rebinding as well), and disabling automatic HTTP redirects in the fetcher unless each hop is re-validated.
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <nav class="pager" aria-label="Phase navigation">
+        <a href="url-shortener.html">
+          <span class="pager-label">&larr; Hub</span>
+          <span class="pager-title">All Phases &amp; Roadmap</span>
+        </a>
+        <a class="next" href="phase-2.html">
+          <span class="pager-label">Next &rarr;</span>
+          <span class="pager-title">Phase 2: Short Code Generation &amp; Key-Space Math</span>
+        </a>
+      </nav>
+    </main>
+  </div>
+
+  <script src="../../assets/app.js"></script>
+  <script src="../../assets/phase-1.js"></script>
+</body>
+</html>

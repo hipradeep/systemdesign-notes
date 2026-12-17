@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>System Design Notes — Deep-Dive Engineering Library</title>
+  <link rel="stylesheet" href="assets/style.css" />
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="progress-bar" id="progressBar"></div>
+    <div class="topbar-inner">
+      <div class="breadcrumbs">
+        <strong>System Design Notes</strong>
+        <span class="badge">Deep-Dive Library</span>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn" id="themeToggle" type="button">Dark mode</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="sidebar-box">
+        <p class="sidebar-title">Contents</p>
+        <input class="toc-search" id="tocSearch" type="search" placeholder="Filter sections..." aria-label="Filter sections" />
+        <ul class="toc" id="tocList">
+          <li><a href="#overview">Overview</a></li>
+          <li><a href="#what-is">1. What Is System Design?</a></li>
+          <li><a href="#pillars">2. Core Pillars</a></li>
+          <li><a href="#latency">3. Latency Numbers</a></li>
+          <li><a href="#estimation">4. Back-of-Envelope Math</a></li>
+          <li><a href="#method">5. Study Method</a></li>
+          <li><a href="#notes">6. Deep-Dive Notes</a></li>
+        </ul>
+        <nav class="phase-nav" aria-label="Deep-dive notes">
+          <p class="sidebar-title">Deep-Dive Notes</p>
+          <a class="current" href="url-shortener/html/index.html"><span>URL Shortener</span><span class="pnum">7 phases</span></a>
+        </nav>
+      </div>
+    </aside>
+
+    <main class="article">
+      <div class="wiki-header">
+        <span class="badge">System Design · Notes Home</span>
+        <h1>System Design Notes</h1>
+        <p class="lead">
+          A practical engineering library for system design: fundholding concepts, back-of-the-envelope math, and
+          deep-dive notes on real systems with interactive labs, failure scenarios, and self-test checkpoints.
+        </p>
+      </div>
+
+      <section id="overview" class="clearfix">
+        <aside class="infobox" aria-label="Library Summary">
+          <div class="infobox-header">Library Quick Reference</div>
+          <table>
+            <tr><th>Purpose</th><td>Learn system design by building intuition</td></tr>
+            <tr><th>Format</th><td>Concepts → math → architecture → labs → self-test</td></tr>
+            <tr><th>Core Skills</th><td>Requirements, estimates, trade-offs, failure modes</td></tr>
+            <tr><th>Deep-Dive Notes</th><td><a href="url-shortener/html/index.html">URL Shortener · 7 phases</a></td></tr>
+            <tr><th>Offline Ready</th><td>No external JS/CSS dependencies</td></tr>
+          </table>
+        </aside>
+
+        <p>
+          System design is the discipline of turning requirements into an architecture that meets functional needs while
+          balancing non-functional constraints: scale, latency, availability, consistency, cost, and security. There is
+          rarely one right answer—the skill is justifying trade-offs with numbers and failure modes.
+        </p>
+        <p>
+          The notes here start with the foundations you will reuse in every design, then link to full deep-dive notes for
+          specific systems. Each deep dive moves from protocol fundamentals through storage, caching, messaging, security,
+          and a step-by-step build and verification plan.
+        </p>
+      </section>
+
+      <section id="what-is">
+        <h2>1. What Is System Design?</h2>
+        <p>
+          A system design interview or architecture review is a structured conversation about how a system behaves at
+          scale. Strong answers follow the same loop:
+        </p>
+        <ol>
+          <li><strong>Clarify requirements:</strong> functional (what does it do?) and non-functional (scale, latency SLA, consistency, availability, security, cost).</li>
+          <li><strong>Estimate scale:</strong> users, QPS (read/write ratio), data size, growth, bandwidth.</li>
+          <li><strong>Define API &amp; data model:</strong> core endpoints, entities, access patterns, indexing needs.</li>
+          <li><strong>High-level design:</strong> clients → edge → services → cache → storage → async pipelines.</li>
+          <li><strong>Deep dive on trade-offs:</strong> partitioning, replication, caching, queues, consistency, failure modes.</li>
+          <li><strong>Bottlenecks &amp; operations:</strong> what breaks first, how you detect it, and how you degrade gracefully.</li>
+        </ol>
+        <div class="callout">
+          <strong class="callout-title">Golden Rule of System Design</strong>
+          Never name a technology without stating the access pattern and the trade-off. "Use Redis" is not a design
+          decision; "cache the 5% working set in Redis with a 5-minute TTL because reads are 99:1 and the DB working set
+          exceeds RAM" is.
+        </div>
+      </section>
+
+      <section id="pillars">
+        <h2>2. Core Pillars</h2>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Pillar</th>
+                <th>Core Question</th>
+                <th>Key Concepts</th>
+                <th>Common Failure Mode</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Scalability</strong></td>
+                <td>How does the system grow with load and data?</td>
+                <td>Stateless services, horizontal scaling, load balancers, partition/shard keys, consistent hashing, pre-computation</td>
+                <td>Hot shard / single hot key; stateful servers blocking horizontal scale</td>
+              </tr>
+              <tr>
+                <td><strong>Caching</strong></td>
+                <td>How do we avoid recomputing or re-reading the same data?</td>
+                <td>CDN edge, L1/L2 caches, cache-aside vs write-through, TTL + jitter, LRU/TinyLFU, negative caching, invalidation</td>
+                <td>Cache stampede, penetration, stale data after writes, unbounded invalidation fan-out</td>
+              </tr>
+              <tr>
+                <td><strong>Storage &amp; Databases</strong></td>
+                <td>Which store fits the access pattern and consistency needs?</td>
+                <td>SQL vs NoSQL, B-Tree vs LSM, replication (leader/follower, quorum), sharding, secondary indexes, TTL</td>
+                <td>Using one store for all patterns; cross-shard scatter-gather on hot paths</td>
+              </tr>
+              <tr>
+                <td><strong>Messaging &amp; Async</strong></td>
+                <td>What can happen off the request path?</td>
+                <td>Queues, pub/sub, Kafka log semantics, at-least-once + idempotency, backpressure, DLQ, outbox</td>
+                <td>Coupling request latency to broker availability; unbounded consumer lag</td>
+              </tr>
+              <tr>
+                <td><strong>Consistency &amp; Correctness</strong></td>
+                <td>What guarantees does the user observe?</td>
+                <td>CAP / PACELC, ACID vs BASE, strong vs eventual, read-your-writes, idempotency keys, conflict resolution</td>
+                <td>Assuming strong consistency from an eventually consistent store; double writes</td>
+              </tr>
+              <tr>
+                <td><strong>Reliability</strong></td>
+                <td>What happens when a dependency fails?</td>
+                <td>Timeouts, retries + backoff + jitter, circuit breakers, bulkheads, health checks, graceful degradation, chaos testing</td>
+                <td>Retry storms, cascading failure, no fallback for critical path dependencies</td>
+              </tr>
+              <tr>
+                <td><strong>Observability</strong></td>
+                <td>How do you know it is healthy or broken?</td>
+                <td>RED/USE metrics, p50/p95/p99 latency, structured logs, tracing, SLOs, alerting on symptoms</td>
+                <td>Measuring averages instead of tails; alerting on causes instead of user impact</td>
+              </tr>
+              <tr>
+                <td><strong>Security</strong></td>
+                <td>How do you prevent abuse and protect users?</td>
+                <td>Input validation, authN/authZ, rate limiting, SSRF/XSS defenses, secrets management, least privilege, threat feeds</td>
+                <td>Trusting client input for URLs/IDs; missing egress controls in fetchers</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="latency">
+        <h2>3. Latency Numbers Every Engineer Should Know</h2>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Operation</th>
+                <th>Approximate Latency</th>
+                <th>Design Implication</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>L1 cache reference</td><td>~1 ns</td><td>In-process data structures are effectively free.</td></tr>
+              <tr><td>Main memory reference</td><td>~100 ns</td><td>L1 cache hits beat network round trips by orders of magnitude.</td></tr>
+              <tr><td>SSD random read</td><td>~100 µs</td><td>Local SSD beats disk seeks but still costs vs RAM.</td></tr>
+              <tr><td>Redis / local datacenter RTT</td><td>~0.5 ms</td><td>L2 cache lookup budget for a 10 ms p99 target.</td></tr>
+              <tr><td>Disk seek</td><td>~10 ms</td><td>Random HDD I/O dominates; prefer sequential/B-Tree page cache or LSM.</td></tr>
+              <tr><td>Same-region round trip</td><td>~0.5–2 ms</td><td>Allowable for intra-service calls and regional DB reads.</td></tr>
+              <tr><td>US East ↔ EU West RTT</td><td>~80–90 ms</td><td>Cross-region synchronous writes are expensive; prefer local writes/async replication.</td></tr>
+              <tr><td>US East ↔ APAC RTT</td><td>~140–200 ms</td><td>Synchronous global consensus is felt directly by users; edge caching/active-active reads matter.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          Notice that a <strong>10 ms p99</strong> target leaves almost no room for more than one or two network
+          round-trips—which is why edge/CDN caching and an in-process L1 layer exist.
+        </p>
+      </section>
+
+      <section id="estimation">
+        <h2>4. Back-of-Envelope Math</h2>
+        <pre><code>QPS (write)   = daily active users × actions per user / 86,400
+Read QPS      ≈ write QPS × read:write ratio      (e.g., 99:1)
+Peak QPS      ≈ 2–3× average QPS
+Storage/day   = writes/s × 86,400 × bytes/record
+Storage/year  = storage/day × 365
+Bandwidth     = QPS × response bytes
+Cache size    = working-set fraction (Zipf) × total data
+Avoid 2× math errors: 86,400 sec/day ≈ 100,000;
+                      1 million seconds ≈ 11.5 days;
+                      1 billion seconds ≈ 31.7 years</code></pre>
+        <div class="callout">
+          <strong class="callout-title">Estimation Habit</strong>
+          Do estimates early, state assumptions out loud, and use them to make decisions: DB capacity, cache sizing,
+          shard count, and whether a synchronous cross-region call fits the latency budget.
+        </div>
+      </section>
+
+      <section id="method">
+        <h2>5. Study Method</h2>
+        <ol>
+          <li><strong>Build the foundation once:</strong> latency numbers, scaling, caching, replication, sharding, queues, consistency, observability.</li>
+          <li><strong>Practice the loop:</strong> requirements → estimates → API/data → high-level design → deep dives → failure modes.</li>
+          <li><strong>Go deep on one system at a time:</strong> read the notes, run every interactive lab, and explain the trade-offs without looking.</li>
+          <li><strong>Answer the checkpoints closed-book.</strong> If you cannot explain the answer, revisit that section before moving on.</li>
+          <li><strong>Build the milestones:</strong> implement a minimal correct version, verify it with tests/load, then add the next layer.</li>
+          <li><strong>Rehearse failures:</strong> for every component, ask "what happens if this dies or slows 10×?" and design a fallback.</li>
+        </ol>
+      </section>
+
+      <section id="notes">
+        <h2>6. Deep-Dive Notes</h2>
+        <p>Start with the complete URL Shortener deep dive—seven progressive phases, interactive labs, and a build/verification plan.</p>
+
+        <div class="hub-grid">
+          <a class="phase-card" href="url-shortener/html/index.html">
+            <span class="phase-num">Deep-Dive Note · 7 Phases</span>
+            <span class="phase-name">URL Shortener Engineering</span>
+            <span class="phase-desc">
+              From RFC 3986 URL parsing and SSRF defenses to Base62/Feistel key generation, storage engines,
+              multi-tier caching, Kafka analytics, abuse prevention, multi-region reliability, and verified build milestones.
+            </span>
+            <span class="phase-meta">Interactive labs · checkpoint self-tests · offline-ready</span>
+          </a>
+        </div>
+
+        <div class="callout callout-ok">
+          <strong class="callout-title">Open the URL Shortener Notes</strong>
+          <a href="url-shortener/html/index.html">URL Shortener Engineering — Deep Learning Plan</a> →
+          overview, roadmap, all 7 phase pages, interactive labs, and the progressive build milestones.
+        </div>
+      </section>
+
+      <nav class="pager" aria-label="Deep-dive navigation">
+        <a class="next" href="url-shortener/html/index.html">
+          <span class="pager-label">Open deep-dive &rarr;</span>
+          <span class="pager-title">URL Shortener Engineering</span>
+        </a>
+      </nav>
+    </main>
+  </div>
+
+  <script src="assets/app.js"></script>
+</body>
+</html>

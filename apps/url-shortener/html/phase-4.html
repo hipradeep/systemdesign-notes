@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Phase 4: Extreme Read Scaling &amp; Caching Architecture — URL Shortener Wiki</title>
+  <link rel="stylesheet" href="../../assets/style.css" />
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="progress-bar" id="progressBar"></div>
+    <div class="topbar-inner">
+      <div class="breadcrumbs">
+        <a href="../../index.html">System Design Notes</a>
+        <span>/</span>
+        <a href="index.html">URL Shortener</a>
+        <span>/</span>
+        <strong>Phase 4: Extreme Read Scaling &amp; Caching Architecture</strong>
+        <span class="badge">Phase 4 of 7</span>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn" id="themeToggle" type="button">Dark mode</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="sidebar-box">
+        <p class="sidebar-title">Contents</p>
+        <input class="toc-search" id="tocSearch" type="search" placeholder="Filter sections..." aria-label="Filter sections" />
+        <ul class="toc" id="tocList">
+          <li><a href="#overview">Overview</a></li>
+          <li><a href="#tiered">1. Multi-Tier Read Path</a></li>
+          <li><a href="#zipf">2. Capacity &amp; Zipf Math</a></li>
+          <li><a href="#failure-modes">3. Cache Failure Modes</a></li>
+          <li><a href="#invalidation">4. Invalidation</a></li>
+          <li><a href="#labs">5. Interactive Labs</a></li>
+          <li><a href="#checkpoint">6. Phase 4 Checkpoint</a></li>
+        </ul>
+        <nav class="phase-nav" aria-label="All phases">
+          <p class="sidebar-title">All Phases</p>
+          <a href="phase-1.html"><span>HTTP, URL &amp; Protocol</span><span class="pnum">01</span></a>
+          <a href="phase-2.html"><span>Short Codes &amp; Key Space</span><span class="pnum">02</span></a>
+          <a href="phase-3.html"><span>Storage &amp; Partitioning</span><span class="pnum">03</span></a>
+          <a class="current" href="phase-4.html"><span>Read Scaling &amp; Caching</span><span class="pnum">04</span></a>
+          <a href="phase-5.html"><span>Analytics Pipelines</span><span class="pnum">05</span></a>
+          <a href="phase-6.html"><span>Security &amp; Multi-Region</span><span class="pnum">06</span></a>
+          <a href="phase-7.html"><span>Build &amp; Verification</span><span class="pnum">07</span></a>
+        </nav>
+      </div>
+    </aside>
+
+    <main class="article">
+      <div class="wiki-header">
+        <span class="badge">Phase 4 · Read Path</span>
+        <h1>Extreme Read Scaling &amp; Caching Architecture</h1>
+        <p class="lead">
+          Redirects are the product. This phase designs the multi-tier cache that keeps <code>GET /{code}</code> under
+          10 ms p99, sizes it with Zipf math, and defends it against penetration floods, stampedes, and hot-key overload.
+        </p>
+      </div>
+
+      <section id="overview" class="clearfix">
+        <aside class="infobox" aria-label="Phase 4 Summary">
+          <div class="infobox-header">Phase 4 Quick Reference</div>
+          <table>
+            <tr><th>Read Target</th><td>&lt;10 ms p99</td></tr>
+            <tr><th>Tiers</th><td>Edge CDN KV → L1 in-process → L2 Redis → DB</td></tr>
+            <tr><th>L1 Eviction</th><td>LRU / TinyLFU with short TTL + jitter</td></tr>
+            <tr><th>Penetration</th><td>Bloom filter + negative 404 cache</td></tr>
+            <tr><th>Stampede</th><td><code>singleflight</code> + early expiry</td></tr>
+            <tr><th>Invalidation</th><td>Pub/Sub + CDN purge</td></tr>
+          </table>
+        </aside>
+
+        <p>
+          A URL shortener is a read-mostly key-value system. If 99% of requests hit cache, the database never sees the
+          traffic spike—whether that spike is a Super Bowl ad, a viral tweet, or a bot scanning millions of nonexistent
+          codes. The cache is not an optimization; it is the primary serving tier.
+        </p>
+        <p>
+          Caching also introduces failure modes: cold-cache storms, thundering herds on popular keys, and requests for
+          nonexistent codes that bypass caches entirely. Each has a specific, well-known defense.
+        </p>
+      </section>
+
+      <section id="tiered">
+        <h2>1. Multi-Tier Read Path</h2>
+        <div class="diagram">  Client (browser / app)
+        │  GET https://short.ly/abc123
+        ▼
+  ┌─────────────────────────────────────────────────────────────┐
+  │ Edge CDN / Worker KV (Cloudflare Workers · Fastly Compute)  │  ~1–5 ms
+  │  · cached 302 (Cache-Control s-maxage)                      │
+  │  · rate limiting, bot filtering, abuse status check         │
+  └───────────────┬─────────────────────────────────────────────┘
+                  │ edge miss
+                  ▼
+  ┌─────────────────────────────────────────────────────────────┐
+  │ L1: in-process cache (TinyLFU / LRU, per API pod)           │  ~0.1–0.5 ms
+  │  · hot keys only, short TTL (5–30s) + jitter                │
+  └───────────────┬─────────────────────────────────────────────┘
+                  │ L1 miss
+                  ▼
+  ┌─────────────────────────────────────────────────────────────┐
+  │ L2: Redis Cluster / Memcached (shared across pods)          │  ~0.5–2 ms
+  │  · cache-aside, negative entries for 404/410                │
+  └───────────────┬─────────────────────────────────────────────┘
+                  │ L2 miss (singleflight coalesced)
+                  ▼
+  ┌─────────────────────────────────────────────────────────────┐
+  │ Origin DB (PostgreSQL / LSM store) + Bloom filter for keys  │  ~5–30 ms
+  └─────────────────────────────────────────────────────────────┘</div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Tier</th>
+                <th>Typical Latency</th>
+                <th>Scope</th>
+                <th>What It Caches</th>
+                <th>TTL Strategy</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>Edge CDN / Worker KV</strong></td><td>1–5 ms (near user)</td><td>Global POPs</td><td>Full <code>302</code> redirect response</td><td><code>s-maxage=300–600</code>, explicit purge</td></tr>
+              <tr><td><strong>L1 in-process</strong></td><td>0.1–0.5 ms</td><td>Per pod</td><td>Hottest redirect targets / status</td><td>5–30 s + random jitter</td></tr>
+              <tr><td><strong>L2 Redis / Memcached</strong></td><td>0.5–2 ms</td><td>Regional cluster</td><td>Working set + negative entries</td><td>1–15 min, negative 10–60 s</td></tr>
+              <tr><td><strong>Origin DB</strong></td><td>5–30 ms</td><td>Source of truth</td><td>Everything mutable</td><td>N/A</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout">
+          <strong class="callout-title">Cache-Aside Pattern</strong>
+          On read: check L1 → L2 → DB; on DB hit, populate L2 then L1. On write/delete: update DB, invalidate L2,
+          broadcast invalidation to L1s, purge CDN. Never cache-and-mutate only one tier; stale tiers are the top source
+          of "the link was deleted but still redirects" bug reports.
+        </div>
+      </section>
+
+      <section id="zipf">
+        <h2>2. Capacity &amp; Zipf Math</h2>
+        <p>
+          Request popularity is not uniform: a tiny fraction of links receives most clicks. Under a Zipf distribution,
+          the probability of a request for rank <em>k</em> is proportional to <code>k<sup>−α</sup></code>, typically
+          <code>α ≈ 0.8–1.2</code>.
+        </p>
+        <p>
+          The practical consequence: to serve a target hit ratio <em>H</em>, you only need to cache the top
+          <code>C</code> links such that the cumulative probability of the top <em>C</em> ranks exceeds <em>H</em>.
+          For example, with α = 1 and 100 million links, the top 1% of links can account for the majority of traffic—so
+          sizing RAM against the <em>whole catalog</em> massively over-provisions cache.
+        </p>
+        <p>General hit ratio for a frequency-ideal cache of capacity <em>C</em>:</p>
+        <pre><code>H(C) = Σ_{k=1..C} k^(−α)  /  Σ_{k=1..N} k^(−α)
+
+Example (α = 1, N = 20,000, C = 500):
+  H(500) ≈ ln(501) / ln(20001) ≈ 6.22 / 9.90 ≈ 63%</code></pre>
+        <p>
+          In practice, LRU is not frequency-ideal—it can be polluted by one-hit wonders and scan traffic. TinyLFU
+          (used by Caffeine and modern caches) adds an admission filter: the candidate key competes with the victim
+          key by estimated frequency, closing much of the gap to the ideal curve.
+        </p>
+      </section>
+
+      <section id="failure-modes">
+        <h2>3. Cache Failure Modes &amp; Defenses</h2>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Failure Mode</th>
+                <th>What Happens</th>
+                <th>Defense</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Cache penetration</strong></td>
+                <td>Requests for nonexistent codes miss every tier and hit the DB every time; a flood of random codes becomes a read DoS.</td>
+                <td>Bloom filter of valid codes at the edge/L1 (reject definitely-absent), plus short-TTL negative cache entries for <code>404</code>/<code>410</code> (e.g., 10–60 s).</td>
+              </tr>
+              <tr>
+                <td><strong>Cache stampede / thundering herd</strong></td>
+                <td>Hot key expires; thousands of concurrent requests all miss simultaneously and hit the DB for the same row.</td>
+                <td><code>singleflight</code> / request coalescing per key (only one leader queries), plus probabilistic early expiration (XFetch) so popular entries refresh asynchronously before they expire.</td>
+              </tr>
+              <tr>
+                <td><strong>Hot-key overload</strong></td>
+                <td>One viral link receives more traffic than a single shard or Redis slot can serve; or one key thrashes across L1s.</td>
+                <td>Short TTL + random jitter (avoids synchronized expiry), L1 caching per pod, key salting for distributed L2 shards, or special hot-key promotion to an always-cached tier.</td>
+              </tr>
+              <tr>
+                <td><strong>Negative cache poisoning</strong></td>
+                <td>A transient DB error is cached as "404" for a real link.</td>
+                <td>Only cache negative results derived from a definitive not-found answer—never from timeouts/5xx; keep negative TTL short.</td>
+              </tr>
+              <tr>
+                <td><strong>Stale after revoke</strong></td>
+                <td>Abuse takedown or edit isn't reflected across L1/L2/CDN.</td>
+                <td>Explicit invalidation fan-out: DB commit → delete L2 → pub/sub delete L1s → CDN purge (or purge by URL/tag).</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Singleflight in practice</h3>
+        <pre><code>var group singleflight.Group
+
+func resolve(code string) (*URLRecord, error) {
+    v, err, _ := group.Do(code, func() (any, error) {
+        if v, ok := l1.Get(code); ok { return v, nil }
+        if v, err := redis.Get(ctx, "url:"+code); err == nil { ... }
+        rec, err := db.FindByCode(ctx, code)
+        if errors.Is(err, sql.ErrNoRows) {
+            bloom.Add(code) // learned absence, optional
+            cacheNegative(code, 30*time.Second)
+            return nil, ErrNotFound
+        }
+        if err != nil { return nil, err } // do NOT cache transient errors
+        redis.Set(ctx, "url:"+code, rec, 10*time.Minute)
+        l1.Set(code, rec, 15*time.Second)
+        return rec, nil
+    })
+    ...
+}</code></pre>
+
+        <h3>Probabilistic early expiration (XFetch)</h3>
+        <p>
+          Instead of every request waiting for a hard TTL expiry, each request computes a random point before expiry to
+          start an asynchronous refresh. Popular keys refresh early and almost never serve a synchronous miss:
+        </p>
+        <pre><code>beta = 1.0
+ttl_remaining = expiry - now
+should_refresh = (now + beta * delta * ln(rand())) >= expiry</code></pre>
+      </section>
+
+      <section id="invalidation">
+        <h2>4. Invalidation Strategy</h2>
+        <p>
+          Cache keys are usually immutable (<code>short_code → target</code> changes only on edit/delete/takedown), so
+          invalidation volume is low compared to reads. Still, it must be explicit and reliable:
+        </p>
+        <ol>
+          <li><strong>Write path:</strong> update the source-of-truth row and bump a <code>version</code> or <code>updated_at</code>.</li>
+          <li><strong>L2 invalidation:</strong> <code>DEL url:{code}</code> in Redis, including any negative entry.</li>
+          <li><strong>L1 invalidation:</strong> publish a delete/update message on Redis pub/sub or a control channel; each pod removes the key from its in-process cache (or uses short TTLs as a safety net).</li>
+          <li><strong>Edge/CDN purge:</strong> purge the full URL on the CDN (API purge by URL or surrogate key). If purge is async, the <code>s-maxage</code> window bounds staleness—keep it short for takedowns, longer for ordinary redirects.</li>
+          <li><strong>Takedown fast-path:</strong> consider an edge-level blocklist (abuse status check in the Worker) so revocation takes effect even before caches expire.</li>
+        </ol>
+
+        <div class="callout callout-warn">
+          <strong class="callout-title">Fail-Open vs Fail-Closed</strong>
+          If Redis is down, the service should fall back to DB reads with reduced rate—never return 500 for every redirect.
+          If the edge worker's blocklist check is unavailable, prefer fail-closed for known-abuse domains only; general
+          redirects should fail open to origin. See Phase 6 for circuit breaker design.
+        </div>
+      </section>
+
+      <section id="labs">
+        <h2>5. Interactive Labs</h2>
+
+        <!-- LAB 1 -->
+        <div class="lab-card" id="zipf-lab">
+          <div class="lab-header">
+            <h4 class="lab-title">Lab 1: Zipf Cache Hit-Ratio Simulator</h4>
+            <span class="badge">LRU vs ideal frequency</span>
+          </div>
+          <div class="range-row">
+            <label for="zipfAlpha">Zipf exponent α</label>
+            <input type="range" id="zipfAlpha" min="0.5" max="1.5" step="0.05" value="1.0" />
+            <span class="range-val" id="zipfAlphaVal">1.00</span>
+          </div>
+          <div class="range-row">
+            <label for="zipfCap">Cache capacity</label>
+            <input type="range" id="zipfCap" min="100" max="5000" step="100" value="500" />
+            <span class="range-val" id="zipfCapVal">500 entries</span>
+          </div>
+          <div class="lab-grid" id="zipfOutput"></div>
+          <div class="bar-chart" id="zipfBars"></div>
+          <div id="zipfStatus"></div>
+        </div>
+
+        <!-- LAB 2 -->
+        <div class="lab-card" id="sf-lab">
+          <div class="lab-header">
+            <h4 class="lab-title">Lab 2: Stampede &amp; Singleflight Simulator</h4>
+            <span class="badge">Thundering herd</span>
+          </div>
+          <div class="range-row">
+            <label for="sfConc">Concurrent misses</label>
+            <input type="range" id="sfConc" min="10" max="500" step="10" value="200" />
+            <span class="range-val" id="sfConcVal">200 concurrent</span>
+          </div>
+          <div class="input-row">
+            <select class="select-input" id="sfMode" aria-label="Defense mode">
+              <option value="none">No defense</option>
+              <option value="singleflight" selected>singleflight / coalescing</option>
+              <option value="xfetch">Probabilistic early expiry (XFetch)</option>
+            </select>
+          </div>
+          <div class="lab-grid" id="sfOutput"></div>
+          <div id="sfStatus"></div>
+        </div>
+
+        <!-- LAB 3 -->
+        <div class="lab-card" id="pen-lab">
+          <div class="lab-header">
+            <h4 class="lab-title">Lab 3: Cache Penetration Defense</h4>
+            <span class="badge">404 flood modeling</span>
+          </div>
+          <div class="range-row">
+            <label for="penRps">Incoming QPS</label>
+            <input type="range" id="penRps" min="1000" max="100000" step="1000" value="20000" />
+            <span class="range-val" id="penRpsVal">20,000 req/s</span>
+          </div>
+          <div class="range-row">
+            <label for="penMissing">Unknown codes</label>
+            <input type="range" id="penMissing" min="0" max="95" step="5" value="80" />
+            <span class="range-val" id="penMissingVal">80% unknown</span>
+          </div>
+          <div class="input-row">
+            <select class="select-input" id="penDefense" aria-label="Defense">
+              <option value="none">No defense</option>
+              <option value="bloom">Bloom filter only</option>
+              <option value="neg">Negative 404 cache only</option>
+              <option value="both" selected>Bloom + negative cache</option>
+            </select>
+          </div>
+          <div class="lab-grid" id="penOutput"></div>
+          <div class="bar-chart" id="penBars"></div>
+          <div id="penStatus"></div>
+        </div>
+      </section>
+
+      <section id="checkpoint">
+        <h2>6. Phase 4 Checkpoint (Self-Test)</h2>
+
+        <div class="qa-item">
+          <strong>1. Stampede:</strong> A celebrity posts a short link and it expires from Redis during the surge. What happens without protection, and what is the minimal fix?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              Thousands of concurrent requests miss L2 at the same moment and each queries the database for the same row—a thundering herd that can saturate the DB and cause timeouts. Minimal fix: per-key <code>singleflight</code> coalescing so only one request hits the DB and the rest wait for and share its result; add probabilistic early expiration or mild TTL jitter to spread refreshes so it does not recur on every expiry.
+            </div>
+          </details>
+        </div>
+
+        <div class="qa-item">
+          <strong>2. Penetration:</strong> An attacker sends 50k req/s for random nonexistent codes. You have a Redis cache of only real links. Why doesn't Redis help, and what two defenses do you add?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              Cache-aside only stores entries after a DB lookup, so every unknown code is a cache miss and goes to the DB; caching only positive results leaves the origin fully exposed. Add (1) a Bloom filter of existing codes (or an edge KV of valid codes) that rejects definitely-absent codes without touching the DB, and (2) a short-TTL negative cache for 404/410 responses so repeated unknown codes don't re-query the DB. Consider per-IP rate limiting as well (Phase 6).
+            </div>
+          </details>
+        </div>
+
+        <div class="qa-item">
+          <strong>3. Capacity:</strong> You have 500 million links but can only cache 10 million. Is that enough? What data would you check?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              Under a Zipf popularity distribution, a small fraction of links serves most requests, so caching 2% of the catalog can yield a high hit ratio. Check the measured Zipf exponent and access-frequency distribution (the working set size for a target hit ratio like 95–99%), plus whether the cache admission policy (LRU vs TinyLFU) can resist scan pollution. Don't size by catalog size; size by working set and target hit ratio.
+            </div>
+          </details>
+        </div>
+
+        <div class="qa-item">
+          <strong>4. Takedown:</strong> A phishing link must be disabled immediately, but your CDN caches redirects for 10 minutes. What mechanisms do you use to ensure the takedown is effective within seconds?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              Purge the CDN cache for the URL/key explicitly (not just wait for TTL), delete the L2 entry and publish an L1 invalidation to all pods, and mark the link revoked in the DB so the next origin fetch returns <code>410 Gone</code>. For fastest guarantee, add an edge-level blocklist/abuse status check that overrides cached redirects, and keep <code>s-maxage</code> moderate (minutes) for ordinary links. Ensure the purge is part of the takedown workflow, not an afterthought.
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <nav class="pager" aria-label="Phase navigation">
+        <a href="phase-3.html">
+          <span class="pager-label">&larr; Previous</span>
+          <span class="pager-title">Phase 3: Storage Modeling, Indexing &amp; Partitioning</span>
+        </a>
+        <a class="next" href="phase-5.html">
+          <span class="pager-label">Next &rarr;</span>
+          <span class="pager-title">Phase 5: Asynchronous Analytics &amp; Streaming Pipelines</span>
+        </a>
+      </nav>
+    </main>
+  </div>
+
+  <script src="assets/app.js"></script>
+  <script src="assets/phase-4.js"></script>
+</body>
+</html>

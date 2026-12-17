@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Phase 5: Asynchronous Analytics &amp; Streaming Pipelines — URL Shortener Wiki</title>
+  <link rel="stylesheet" href="../../assets/style.css" />
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="progress-bar" id="progressBar"></div>
+    <div class="topbar-inner">
+      <div class="breadcrumbs">
+        <a href="../../index.html">System Design Notes</a>
+        <span>/</span>
+        <a href="index.html">URL Shortener</a>
+        <span>/</span>
+        <strong>Phase 5: Asynchronous Analytics &amp; Streaming Pipelines</strong>
+        <span class="badge">Phase 5 of 7</span>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn" id="themeToggle" type="button">Dark mode</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="sidebar-box">
+        <p class="sidebar-title">Contents</p>
+        <input class="toc-search" id="tocSearch" type="search" placeholder="Filter sections..." aria-label="Filter sections" />
+        <ul class="toc" id="tocList">
+          <li><a href="#overview">Overview</a></li>
+          <li><a href="#ingestion">1. Decoupled Ingestion</a></li>
+          <li><a href="#bot-filter">2. Bot &amp; Unfurler Filtering</a></li>
+          <li><a href="#streaming">3. Stream Processing &amp; OLAP</a></li>
+          <li><a href="#probabilistic">4. Probabilistic Structures</a></li>
+          <li><a href="#labs">5. Interactive Labs</a></li>
+          <li><a href="#checkpoint">6. Phase 5 Checkpoint</a></li>
+        </ul>
+        <nav class="phase-nav" aria-label="All phases">
+          <p class="sidebar-title">All Phases</p>
+          <a href="phase-1.html"><span>HTTP, URL &amp; Protocol</span><span class="pnum">01</span></a>
+          <a href="phase-2.html"><span>Short Codes &amp; Key Space</span><span class="pnum">02</span></a>
+          <a href="phase-3.html"><span>Storage &amp; Partitioning</span><span class="pnum">03</span></a>
+          <a href="phase-4.html"><span>Read Scaling &amp; Caching</span><span class="pnum">04</span></a>
+          <a class="current" href="phase-5.html"><span>Analytics Pipelines</span><span class="pnum">05</span></a>
+          <a href="phase-6.html"><span>Security &amp; Multi-Region</span><span class="pnum">06</span></a>
+          <a href="phase-7.html"><span>Build &amp; Verification</span><span class="pnum">07</span></a>
+        </nav>
+      </div>
+    </aside>
+
+    <main class="article">
+      <div class="wiki-header">
+        <span class="badge">Phase 5 · Telemetry</span>
+        <h1>Asynchronous Analytics &amp; Streaming Pipelines</h1>
+        <p class="lead">
+          Click analytics is the main reason people pick a URL shortener over a raw redirect. The rule is simple:
+          analytics must never slow down or break the redirect. This phase builds the fire-and-forget event pipeline,
+          filters bot noise, enriches events in streams, and uses probabilistic structures for unique counts and top-K.
+        </p>
+      </div>
+
+      <section id="overview" class="clearfix">
+        <aside class="infobox" aria-label="Phase 5 Summary">
+          <div class="infobox-header">Phase 5 Quick Reference</div>
+          <table>
+            <tr><th>Rule #1</th><td>Never block <code>GET /{code}</code> on analytics</td></tr>
+            <tr><th>Transport</th><td>Kafka / Redpanda / Pulsar</td></tr>
+            <tr><th>Enrichment</th><td>Flink / Kafka Streams</td></tr>
+            <tr><th>OLAP Store</th><td>ClickHouse / Druid / Pinot</td></tr>
+            <tr><th>Unique Visitors</th><td>HyperLogLog (≤~2% error)</td></tr>
+            <tr><th>Top-K Links</th><td>Count-Min Sketch</td></tr>
+          </table>
+        </aside>
+
+        <p>
+          A short link click is a tiny event: timestamp, short code, IP, user agent, referer, optional geo. At 50,000
+          redirects/second that is 4.3 billion events/day—far too much to synchronously write to the same database that
+          serves redirects. The pipeline must be asynchronous, loss-tolerant, and horizontally scalable.
+        </p>
+      </section>
+
+      <section id="ingestion">
+        <h2>1. Decoupled Ingestion</h2>
+        <p>
+          The redirect handler emits an event into a durable log and returns <code>302</code> immediately. The emit must
+          be bounded (short timeout, non-blocking) and failure must be non-fatal—analytics loss is acceptable; a broken
+          redirect is not.
+        </p>
+
+        <div class="diagram">  GET /abc123
+      │
+      ▼
+  ┌──────────────┐   local buffer    ┌───────────────┐    topics      ┌──────────────────────┐
+  │ Redirect API │ ───(async emit)──▶│ Kafka / Redpanda│ ──────────▶  │ Stream Processor      │
+  │ returns 302  │    (bounded)      │  click-events  │              │ (Flink / Kafka Streams)│
+  └──────────────┘                   └───────────────┘              └──────────┬───────────┘
+                                                                               │ enriched
+                                                                               ▼
+                                                                    ┌──────────────────────┐
+                                                                    │ OLAP (ClickHouse /   │
+                                                                    │ Druid / Pinot)       │
+                                                                    │ rollups 1m / 1h / 1d │
+                                                                    └──────────────────────┘</div>
+
+        <pre><code># Emit in a background task / bounded channel; never await the broker inline
+try:
+    produce_async(
+        topic="click-events",
+        key=short_code,
+        value={
+            "code": short_code,
+            "ts": now_ms(),
+            "ip": client_ip,
+            "ua": user_agent,
+            "referer": referer,
+            "method": method,
+        },
+        timeout_ms=200,          # bounded; drop rather than slow redirect
+    )
+except Exception:
+    metrics.inc("analytics_drop")   # alert on sustained drop rate</code></pre>
+
+        <ul>
+          <li><strong>Bounded in-process buffer:</strong> a ring buffer or channel of e.g. 10k events. If the broker is unavailable, drop oldest or sample—never block the request goroutine/thread.</li>
+          <li><strong>At-least-once delivery:</strong> consumer-side idempotency (dedupe by event_id) if exact counts matter; otherwise accept a tiny duplicate rate.</li>
+          <li><strong>Sampling under overload:</strong> emit 100% by default; under extreme surge, keep 100% of unique-link events but sample repeat clicks, or embed a sampling flag and scale aggregates.</li>
+          <li><strong>Why not write DB synchronously:</strong> adds latency and write contention to the redirect path, couples availability (Kafka/analytics outage takes down redirects), and forces the hot path to scale with writes.</li>
+        </ul>
+      </section>
+
+      <section id="bot-filter">
+        <h2>2. Bot &amp; Unfurler Filtering</h2>
+        <p>
+          Real click numbers are polluted by a surprising share of non-human traffic: Slack/Discord/iMessage link
+          previewers, search crawlers, security scanners, and bots that follow redirects just to probe. If unfiltered,
+          a link shared in a busy Slack channel can show dozens of "clicks" before a human taps it.
+        </p>
+        <ul>
+          <li><strong>User-Agent patterns:</strong> signature list for Slackbot, Discordbot, TelegramBot, WhatsApp, facebookexternalhit, Twitterbot, LinkedInBot, Applebot, generic crawlers/spiders, headless browsers, CLI clients.</li>
+          <li><strong>HTTP method:</strong> <code>HEAD</code> requests are typically unfurlers/monitors and should never count as human clicks.</li>
+          <li><strong>Referer / headers:</strong> missing UA or suspicious header sets; missing Accept-Language, etc.</li>
+          <li><strong>Behavioral thresholds:</strong> same IP+UA hitting many distinct codes in seconds (burst scanner) or following redirects in a tight loop.</li>
+          <li><strong>Allowlist known good bots</strong> if you want separate "crawler" analytics rather than dropping entirely. Route bot events to a separate topic/flag (<code>is_bot: true</code>) so you can still audit takedowns and unfurl behavior.</li>
+        </ul>
+
+        <div class="callout callout-warn">
+          <strong class="callout-title">Don't Over-Filter</strong>
+          Some privacy-respecting browsers and automation tools spoof or shorten the UA. Filtering rules should be
+          maintained as a data file, versioned, and monitored—track the estimated bot share and revisit. Prefer flagging
+          upstream and letting the analytics query exclude <code>is_bot</code> rather than hard-dropping, so you can change
+          the definition later.
+        </div>
+      </section>
+
+      <section id="streaming">
+        <h2>3. Stream Processing &amp; OLAP Rollups</h2>
+        <p>
+          Raw click events are too large to query ad hoc. A stream processor enriches each event and pre-aggregates it
+          into materialized rollups that dashboard queries can serve in milliseconds.
+        </p>
+
+        <h4>Enrichment (Flink / Kafka Streams)</h4>
+        <ul>
+          <li><strong>GeoIP:</strong> IP → country/city/ASN using a MaxMind/GeoIP database loaded in the operator.</li>
+          <li><strong>UA parsing:</strong> browser/os/device family (e.g., ua-parser).</li>
+          <li><strong>Privacy:</strong> hash or truncate IP (e.g., <code>HMAC-SHA256(ip)</code> with a rotating key, or /24 IPv4 truncation) before storage; decide retention per policy.</li>
+          <li><strong>Bot classification</strong> as above, as a flag.</li>
+          <li><strong>Link/owner attribution:</strong> join with link metadata (owner_id, campaign) via a lookup table or stream-table join. Cache the lookup in the operator.</li>
+        </ul>
+
+        <h4>Materialized rollups</h4>
+        <p>
+          Write windowed aggregates keyed by <code>(link_id, window)</code> into an OLAP store (ClickHouse, Druid, Pinot).
+          Typical windows: <strong>1 minute, 1 hour, 1 day</strong>—dashboards read the smallest window that covers the
+          requested range and sum the rest.
+        </p>
+        <pre><code>-- ClickHouse example: AggregatingMergeTree with HLL + sums
+CREATE TABLE click_rollup_1m (
+  link_id      UInt64,
+  window_start DateTime,
+  clicks       AggregateFunction(sum, UInt64),
+  uniques      AggregateFunction(uniqHLL12, String),
+  countries    AggregateFunction(groupUniqArray(8), String)
+) ENGINE = AggregatingMergeTree()
+ORDER BY (link_id, window_start);</code></pre>
+
+        <ul>
+          <li><strong>Exactly-once vs at-least-once:</strong> Flink checkpoints + idempotent upserts; or accept approximate counts with dedupe IDs in the store.</li>
+          <li><strong>Backfill &amp; replay:</strong> Kafka retention (days) lets you reprocess events with a new enrichment version. Keep raw events long enough for reprocessing.</li>
+          <li><strong>Late events:</strong> watermarks/allowed lateness (e.g., 5–10 min); event-time windows rather than processing-time.</li>
+        </ul>
+      </section>
+
+      <section id="probabilistic">
+        <h2>4. Probabilistic Data Structures</h2>
+        <p>
+          Exact unique counts and exact top-K require storing a set/counter per key per window—memory explodes for
+          high-cardinality links. Probabilistic structures trade a bounded, known error for orders of magnitude less memory.
+        </p>
+
+        <h3>HyperLogLog (unique visitors)</h3>
+        <p>
+          HLL hashes each visitor ID into one of <em>m = 2<sup>p</sup></em> registers and stores the maximum number of
+          leading zeros observed per register. The harmonic mean of registers estimates distinct cardinality:
+        </p>
+        <pre><code>Estimate ≈ α_m · m² / Σ_{j=1..m} 2^(−register[j])
+Standard error ≈ 1.04 / sqrt(m)
+
+p=12 → m=4096 registers (~3–4 KB), std error ≈ 1.6%, mergeable across shards</code></pre>
+        <p>
+          HLL sketches are <strong>mergeable</strong> (register-wise max): each shard/window computes its own sketch and
+          queries merge them, making it ideal for distributed click analytics. Use a stable hash of the daily visitor ID
+          (e.g., hashed IP + UA + date) for dedupe across requests.
+        </p>
+
+        <h3>Count-Min Sketch (real-time top-K)</h3>
+        <p>
+          A CMS is a <em>d × w</em> array of counters with <em>d</em> independent hash functions. Update increments all
+          <em>d</em> hashed positions; query takes the minimum across them. It never underestimates, and overestimates by
+          at most the collision error with high probability:
+        </p>
+        <pre><code>point estimate ≤ true count + ε·N   with probability ≥ 1 − δ
+width w ≈ e/ε,   depth d ≈ ln(1/δ)
+Example: ε=0.01, δ=0.01 → w≈272, d≈5, ~5 KB</code></pre>
+        <p>
+          To find top-K links, run a small heap of candidate heavy hitters, updating it from the sketch periodically, or
+          use Space-Saving/Misra-Gries for streaming top-K with a bounded table.
+        </p>
+      </section>
+
+      <section id="labs">
+        <h2>5. Interactive Labs</h2>
+
+        <!-- LAB 1 -->
+        <div class="lab-card" id="hll-lab">
+          <div class="lab-header">
+            <h4 class="lab-title">Lab 1: HyperLogLog Estimator</h4>
+            <span class="badge">Cardinality vs memory</span>
+          </div>
+          <div class="range-row">
+            <label for="hllN">Unique visitors</label>
+            <input type="range" id="hllN" min="1000" max="100000" step="1000" value="50000" />
+            <span class="range-val" id="hllNVal">50,000 unique visitors</span>
+          </div>
+          <div class="range-row">
+            <label for="hllP">Precision p</label>
+            <input type="range" id="hllP" min="6" max="14" step="1" value="12" />
+            <span class="range-val" id="hllPVal">p = 12 (4096 registers)</span>
+          </div>
+          <div class="lab-grid" id="hllOutput"></div>
+          <div class="bar-chart" id="hllBars"></div>
+          <div id="hllStatus"></div>
+        </div>
+
+        <!-- LAB 2 -->
+        <div class="lab-card" id="cms-lab">
+          <div class="lab-header">
+            <h4 class="lab-title">Lab 2: Count-Min Sketch Heavy Hitters</h4>
+            <span class="badge">Never underestimates</span>
+          </div>
+          <div class="range-row">
+            <label for="cmsShare">Traffic to top link</label>
+            <input type="range" id="cmsShare" min="0" max="90" step="5" value="40" />
+            <span class="range-val" id="cmsShareVal">40% to top link</span>
+          </div>
+          <div class="lab-grid" id="cmsOutput"></div>
+          <div id="cmsStatus"></div>
+        </div>
+
+        <!-- LAB 3 -->
+        <div class="lab-card" id="bot-lab">
+          <div class="lab-header">
+            <h4 class="lab-title">Lab 3: Bot &amp; Unfurler Filter Tester</h4>
+            <span class="badge">Click quality</span>
+          </div>
+          <div class="pill-row" id="botSamples">
+            <button class="pill" type="button" data-ua="Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)" data-method="GET">Slackbot</button>
+            <button class="pill" type="button" data-ua="Discordbot/2.0; +https://discordapp.com" data-method="GET">Discordbot</button>
+            <button class="pill" type="button" data-ua="Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)" data-method="GET">Googlebot</button>
+            <button class="pill" type="button" data-ua="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15" data-method="GET">iPhone Safari</button>
+            <button class="pill" type="button" data-ua="Mozilla/5.0 (compatible; Unfurler/1.0)" data-method="HEAD">Unfurler HEAD</button>
+            <button class="pill" type="button" data-ua="curl/8.4.0" data-method="GET">curl CLI</button>
+          </div>
+          <div class="input-row">
+            <input class="text-input" id="botUa" type="text" value="Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)" aria-label="User-Agent" />
+            <input class="text-input" id="botReferer" type="text" placeholder="Referer (optional)" aria-label="Referer" />
+            <select class="select-input" id="botMethod" aria-label="HTTP method">
+              <option value="GET">GET</option>
+              <option value="HEAD">HEAD</option>
+            </select>
+          </div>
+          <div class="lab-grid" id="botOutput"></div>
+          <div id="botStatus"></div>
+        </div>
+      </section>
+
+      <section id="checkpoint">
+        <h2>6. Phase 5 Checkpoint (Self-Test)</h2>
+
+        <div class="qa-item">
+          <strong>1. Availability:</strong> Kafka goes down for 15 minutes during peak traffic. What should happen to <code>GET /{code}</code>? What happens to analytics?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              Redirects must continue unaffected: analytics emit is asynchronous and bounded, so when the producer buffer fills up the service drops/samples events and increments a drop metric rather than blocking or failing requests. Kafka is not on the redirect availability path. Analytics for the outage window is lost or sampled (depending on buffering); after recovery the producer reconnects and normal emission resumes. If loss is unacceptable, persist events locally or via an outbox, but never at the cost of redirect latency/availability.
+            </div>
+          </details>
+        </div>
+
+        <div class="qa-item">
+          <strong>2. Uniques:</strong> You need daily unique visitors per link across 200 million links. Why not <code>COUNT(DISTINCT visitor_id)</code>? What do you use, and what is the error bound?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              Exact distinct counting requires storing/sorting every visitor ID per link per day—massive memory and query cost at 200M keys. Use HyperLogLog per <code>(link_id, day)</code>: ~a few KB per sketch (e.g., p=12 → 4,096 registers, ~3–4 KB / ~1.6% standard error) and sketches merge across shards and windows via register-wise max. The trade-off is a small statistical error for orders-of-magnitude memory savings.
+            </div>
+          </details>
+        </div>
+
+        <div class="qa-item">
+          <strong>3. Bot pollution:</strong> A link shared in Slack shows 15 clicks within 2 seconds, but the sender insists nobody clicked. What likely happened and how do you fix the numbers?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              Slack's link unfurler (Slackbot-LinkExpanding) followed the short link to fetch the title/preview—possibly multiple times (GET/HEAD, retries, plus other clients' unfurlers). Filter known bot/unfurler User-Agents and HEAD requests out of human click analytics (or tag them <code>is_bot=true</code> and exclude in queries). Also filter crawler bursts and maintain the UA rule set as versioned configuration.
+            </div>
+          </details>
+        </div>
+
+        <div class="qa-item">
+          <strong>4. Enrichment:</strong> Where should GeoIP and User-Agent parsing happen—in the redirect handler or in the stream processor? Why?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              In the stream processor (Flink/Kafka Streams), not the redirect handler. The redirect path should stay minimal (lookup + 302 + async emit) and CPU/latency budgets are precious there; enrichment is compute-heavy and benefits from parallelism, replay, and the ability to reprocess historical events with an updated GeoIP DB or parser version. Only cheap, cheaply-bounded data (raw IP, UA string) should be emitted by the handler—or privacy-safe hashed/truncated fields if required.
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <nav class="pager" aria-label="Phase navigation">
+        <a href="phase-4.html">
+          <span class="pager-label">&larr; Previous</span>
+          <span class="pager-title">Phase 4: Extreme Read Scaling &amp; Caching Architecture</span>
+        </a>
+        <a class="next" href="phase-6.html">
+          <span class="pager-label">Next &rarr;</span>
+          <span class="pager-title">Phase 6: Security, Abuse Prevention &amp; Multi-Region Reliability</span>
+        </a>
+      </nav>
+    </main>
+  </div>
+
+  <script src="assets/app.js"></script>
+  <script src="assets/phase-5.js"></script>
+</body>
+</html>
