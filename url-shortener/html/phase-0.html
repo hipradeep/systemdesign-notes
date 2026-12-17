@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Phase 0: Requirements &amp; Estimation — URL Shortener Wiki</title>
+  <link rel="stylesheet" href="../../assets/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="progress-bar" id="progressBar"></div>
+    <div class="topbar-inner">
+      <div class="breadcrumbs">
+        <a href="../../index.html">System Design Notes</a>
+        <span>/</span>
+        <a href="index.html">URL Shortener</a>
+        <span>/</span>
+        <strong>Phase 0: Requirements &amp; Estimation</strong>
+      </div>
+      <div class="topbar-actions">
+        <a class="btn" href="index.html">Overview</a>
+        <a class="btn" href="phase-1.html">Phase 1 →</a>
+        <button class="btn" id="themeToggle" type="button">Dark mode</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="sidebar-box">
+        <p class="sidebar-title">Contents</p>
+        <input class="toc-search" id="tocSearch" type="search" placeholder="Filter sections..." aria-label="Filter sections" />
+        <ul class="toc" id="tocList">
+          <li><a href="#functional">1. Functional Requirements</a></li>
+          <li><a href="#non-functional">2. Non-Functional Requirements</a></li>
+          <li><a href="#math">3. Back-of-the-Envelope Math</a></li>
+          <li><a href="#api">4. Core API Endpoints</a></li>
+        </ul>
+      </div>
+    </aside>
+
+    <main class="article">
+      <div class="wiki-header">
+        <span class="badge">Phase 00 · Requirements &amp; Math</span>
+        <h1>Requirements &amp; Capacity Estimation</h1>
+        <p class="lead">
+          Define what the URL shortener must do, its latency/availability SLAs, and the QPS, storage, and bandwidth math
+          that drive every downstream architecture decision.
+        </p>
+      </div>
+
+      <section id="functional">
+        <h2>1. Functional Requirements</h2>
+        <ul>
+          <li><strong>Shorten URL:</strong> Given a long URL, generate a unique, short alias (e.g., 7-character Base62 code).</li>
+          <li><strong>Redirect:</strong> Given a short code, redirect the user to the original long URL with minimal latency.</li>
+          <li><strong>Custom Aliases (optional):</strong> Allow users to pick a custom slug if available.</li>
+          <li><strong>Expiration / TTL (optional):</strong> Support link expiration or manual deletion.</li>
+          <li><strong>Analytics (async):</strong> Track click counts, referrers, and geo/device metrics off the critical path.</li>
+        </ul>
+      </section>
+
+      <section id="non-functional">
+        <h2>2. Non-Functional Requirements</h2>
+        <ul>
+          <li><strong>High Availability:</strong> 99.99% uptime—if redirects fail, every shared link breaks.</li>
+          <li><strong>Low Latency:</strong> Redirects &lt; 10 ms p99 at the edge/cache; writes &lt; 100 ms p99.</li>
+          <li><strong>Read-Heavy Workload:</strong> 100:1 (or 99:1) read-to-write ratio.</li>
+          <li><strong>Durability &amp; Uniqueness:</strong> Once created, a short code must never collide or be lost.</li>
+        </ul>
+      </section>
+
+      <section id="math">
+        <h2>3. Back-of-the-Envelope Math</h2>
+        <pre><code>Assumptions: 100M new URLs/month (~40 writes/s), 100:1 read:write ratio
+
+Write QPS   = 100,000,000 / (30 × 86,400) ≈ 38.6 writes/s (Peak ~100/s)
+Read QPS    = 40 × 100 = 4,000 reads/s (Peak ~10,000–12,000 reads/s)
+Storage/5yr = 100M/mo × 60 mo × 500 bytes/record ≈ 3 TB
+Cache (20%) = 20% of daily reads ≈ 17 GB–50 GB in Redis</code></pre>
+      </section>
+
+      <section id="api">
+        <h2>4. Core API Endpoints</h2>
+        <ul>
+          <li><code>POST /api/v1/urls</code> — Body: <code>{ longUrl, customAlias?, expiresAt? }</code> → Returns <code>201 Created</code> with <code>shortUrl</code>.</li>
+          <li><code>GET /{shortCode}</code> — Returns <code>301</code> (permanent, browser-cached) or <code>302</code> (temporary, analytics-friendly) with <code>Location</code> header.</li>
+        </ul>
+      </section>
+    </main>
+  </div>
+  <script src="../../assets/app.js"></script>
+</body>
+</html>
