@@ -86,3 +86,34 @@
     pre.appendChild(btn);
   });
 })();
+
+// Sidebar toggle button
+(function () {
+  var layout = document.querySelector(".layout");
+  var sidebar = document.querySelector(".sidebar");
+  var actions = document.querySelector(".topbar-actions");
+  if (!layout || !sidebar || !actions) return;
+
+  var btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "btn";
+  btn.id = "sidebarToggle";
+  btn.title = "Toggle left sidebar";
+
+  function applyState(hidden) {
+    layout.classList.toggle("sidebar-hidden", hidden);
+    btn.textContent = hidden ? "☰ Show" : "☰ Hide";
+    btn.setAttribute("aria-expanded", String(!hidden));
+  }
+
+  var saved = localStorage.getItem("sdnotes_sidebar_hidden") === "1";
+  applyState(saved);
+
+  btn.addEventListener("click", function () {
+    var next = !layout.classList.contains("sidebar-hidden");
+    localStorage.setItem("sdnotes_sidebar_hidden", next ? "1" : "0");
+    applyState(next);
+  });
+
+  actions.insertBefore(btn, actions.firstChild);
+})();

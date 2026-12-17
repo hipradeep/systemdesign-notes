@@ -801,3 +801,11 @@ table.data-table tr:nth-child(even) td {
   font-size: 12.8px;
   color: var(--text-faint);
 }
+
+/* Collapsible left sidebar */
+.layout.sidebar-hidden {
+  grid-template-columns: 1fr;
+}
+.layout.sidebar-hidden .sidebar {
+  display: none;
+}
