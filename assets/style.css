@@ -751,3 +751,53 @@ table.data-table tr:nth-child(even) td {
   .layout { display: block; padding: 0; }
   .infobox { float: none; width: 100%; }
 }
+
+/* Markdown Viewer (iframe-based) */
+.article.wide { max-width: 1060px; }
+.md-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0 0 12px;
+}
+.md-current {
+  font-size: 13.5px;
+  color: var(--text-muted);
+}
+.md-current strong { color: var(--text); }
+.md-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.md-actions .btn-file {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+}
+.md-actions .btn-file input[type="file"] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  width: 100%;
+}
+.md-frame {
+  display: block;
+  width: 100%;
+  height: calc(100vh - 260px);
+  min-height: 560px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: #ffffff;
+  box-shadow: var(--shadow);
+}
+.md-hint {
+  margin-top: 10px;
+  font-size: 12.8px;
+  color: var(--text-faint);
+}

@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Markdown Notes Viewer — System Design Notes</title>
+  <link rel="stylesheet" href="assets/style.css" />
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="progress-bar" id="progressBar"></div>
+    <div class="topbar-inner">
+      <div class="breadcrumbs">
+        <a href="index.html">System Design Notes</a>
+        <span>/</span>
+        <strong>Markdown Notes Viewer</strong>
+        <span class="badge">iframe preview</span>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn" id="themeToggle" type="button">Dark mode</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="sidebar-box">
+        <p class="sidebar-title">Markdown Files</p>
+        <input class="toc-search" id="tocSearch" type="search" placeholder="Filter notes..." aria-label="Filter markdown files" />
+        <ul class="toc" id="tocList">
+          <li><a href="?file=spotify_design.md" data-md-file="spotify_design.md">Spotify — System Design</a></li>
+          <li><a href="?file=irctc_design.md" data-md-file="irctc_design.md">IRCTC — System Design</a></li>
+          <li><a href="?file=blinkit_zepto_design.md" data-md-file="blinkit_zepto_design.md">Blinkit / Zepto — Quick Commerce</a></li>
+          <li><a href="?file=url-shortener/url_shortener_learning_plan.md" data-md-file="url-shortener/url_shortener_learning_plan.md">URL Shortener — Learning Plan</a></li>
+        </ul>
+        <nav class="phase-nav" aria-label="Site pages">
+          <p class="sidebar-title">Site</p>
+          <a href="index.html"><span>System Design Notes Home</span><span class="pnum">&larr;</span></a>
+          <a href="url-shortener/html/index.html"><span>URL Shortener Deep Dive</span><span class="pnum">7 phases</span></a>
+        </nav>
+      </div>
+    </aside>
+
+    <main class="article wide">
+      <div class="wiki-header">
+        <span class="badge">Utility · Markdown Viewer</span>
+        <h1>Markdown Notes Viewer</h1>
+        <p class="lead">
+          View the source <code>.md</code> design notes inside a framed preview. The markdown is fetched, converted to
+          styled HTML, and rendered in an iframe so tables, code blocks, and lists stay readable.
+        </p>
+      </div>
+
+      <div class="md-toolbar">
+        <div class="md-current" id="mdCurrent">Loading markdown...</div>
+        <div class="md-actions">
+          <label class="btn btn-file">
+            Open .md file
+            <input type="file" id="mdOpenFile" accept=".md,.markdown,.txt" aria-label="Open a local markdown file" />
+          </label>
+          <a class="btn" href="index.html">Home</a>
+        </div>
+      </div>
+
+      <div id="mdStatus" style="margin-bottom: 12px;"></div>
+
+      <iframe class="md-frame" id="mdFrame" title="Markdown file preview" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"></iframe>
+
+      <p class="md-hint">
+        Tip: if you opened this page directly from disk (<code>file://</code>) and formatting falls back to raw text,
+        use <strong>Open .md file</strong> or serve the folder with a local server
+        (e.g., <code>python -m http.server</code>).
+      </p>
+
+      <nav class="pager" aria-label="Site navigation">
+        <a href="index.html">
+          <span class="pager-label">&larr; Back</span>
+          <span class="pager-title">System Design Notes Home</span>
+        </a>
+        <a class="next" href="url-shortener/html/index.html">
+          <span class="pager-label">Deep Dive &rarr;</span>
+          <span class="pager-title">URL Shortener Engineering</span>
+        </a>
+      </nav>
+    </main>
+  </div>
+
+  <script src="assets/app.js"></script>
+  <script src="assets/md-viewer.js"></script>
+</body>
+</html>

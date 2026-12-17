@@ -23,7 +23,8 @@
 
   // Reading progress + active TOC link
   const progressBar = document.getElementById("progressBar");
-  const tocLinks = Array.from(document.querySelectorAll(".toc a"));
+  const tocLinks = Array.from(document.querySelectorAll(".toc a"))
+    .filter((a) => (a.getAttribute("href") || "").startsWith("#"));
   const sections = tocLinks
     .map((a) => document.querySelector(a.getAttribute("href")))
     .filter((el) => el && el.id);
