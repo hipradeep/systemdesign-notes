@@ -111,7 +111,9 @@
   showBtn.className = "btn";
   showBtn.id = "sidebarShowBtn";
   showBtn.title = "Show sidebar";
-  showBtn.textContent = "☰ Contents";
+  showBtn.textContent = "»";
+  showBtn.style.cssText = "position:fixed;left:12px;top:72px;z-index:50;padding:4px 10px;font-size:0.95rem;box-shadow:0 2px 8px rgba(0,0,0,0.12);";
+  document.body.appendChild(showBtn);
 
   function applyState(hidden) {
     layout.classList.toggle("sidebar-hidden", hidden);
@@ -130,6 +132,4 @@
     localStorage.setItem("sdnotes_sidebar_hidden", "0");
     applyState(false);
   });
-
-  actions.insertBefore(showBtn, actions.firstChild);
 })();
