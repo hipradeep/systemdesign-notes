@@ -97,12 +97,19 @@
 
         <div class="hub-grid">
           <a class="phase-card" href="url-shortener/html/index.html">
+            <svg viewBox="0 0 320 72" width="100%" height="72" aria-hidden="true" style="border-radius:8px;background:linear-gradient(135deg,#eff6ff,#dbeafe);margin-bottom:10px;display:block;">
+              <rect x="16" y="20" width="64" height="32" rx="6" fill="#2563eb"/>
+              <text x="48" y="40" text-anchor="middle" fill="#fff" font-size="11" font-family="system-ui,sans-serif" font-weight="600">Client</text>
+              <path d="M84 36h26" stroke="#2563eb" stroke-width="2" stroke-dasharray="3 2"/>
+              <rect x="114" y="20" width="76" height="32" rx="6" fill="#1d4ed8"/>
+              <text x="152" y="40" text-anchor="middle" fill="#fff" font-size="11" font-family="system-ui,sans-serif" font-weight="600">Edge / Cache</text>
+              <path d="M194 36h26" stroke="#2563eb" stroke-width="2" stroke-dasharray="3 2"/>
+              <rect x="224" y="20" width="80" height="32" rx="6" fill="#1e40af"/>
+              <text x="264" y="40" text-anchor="middle" fill="#fff" font-size="11" font-family="system-ui,sans-serif" font-weight="600">Base62 + DB</text>
+            </svg>
             <span class="phase-num">Deep-Dive Note · 7 Phases</span>
             <span class="phase-name">URL Shortener Engineering</span>
-            <span class="phase-desc">
-              From RFC 3986 URL parsing and SSRF defenses to Base62/Feistel key generation, storage engines,
-              multi-tier caching, Kafka analytics, abuse prevention, multi-region reliability, and verified build milestones.
-            </span>
+            <span class="phase-desc">Base62 key generation, caching, Kafka analytics, and multi-region scale.</span>
             <span class="phase-meta">Interactive labs · checkpoint self-tests · offline-ready</span>
           </a>
         </div>
