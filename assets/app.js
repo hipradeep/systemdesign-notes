@@ -91,29 +91,45 @@
 (function () {
   var layout = document.querySelector(".layout");
   var sidebar = document.querySelector(".sidebar");
+  var sidebarBox = document.querySelector(".sidebar-box");
   var actions = document.querySelector(".topbar-actions");
-  if (!layout || !sidebar || !actions) return;
+  if (!layout || !sidebar || !sidebarBox || !actions) return;
 
-  var btn = document.createElement("button");
-  btn.type = "button";
-  btn.className = "btn";
-  btn.id = "sidebarToggle";
-  btn.title = "Toggle left sidebar";
+  sidebarBox.style.position = "relative";
+
+  var hideBtn = document.createElement("button");
+  hideBtn.type = "button";
+  hideBtn.className = "btn";
+  hideBtn.id = "sidebarHideBtn";
+  hideBtn.title = "Hide sidebar";
+  hideBtn.textContent = "«";
+  hideBtn.style.cssText = "position:absolute;top:8px;right:8px;padding:2px 8px;font-size:0.85rem;line-height:1.2;";
+  sidebarBox.appendChild(hideBtn);
+
+  var showBtn = document.createElement("button");
+  showBtn.type = "button";
+  showBtn.className = "btn";
+  showBtn.id = "sidebarShowBtn";
+  showBtn.title = "Show sidebar";
+  showBtn.textContent = "☰ Contents";
 
   function applyState(hidden) {
     layout.classList.toggle("sidebar-hidden", hidden);
-    btn.textContent = hidden ? "☰ Show" : "☰ Hide";
-    btn.setAttribute("aria-expanded", String(!hidden));
+    showBtn.style.display = hidden ? "" : "none";
   }
 
   var saved = localStorage.getItem("sdnotes_sidebar_hidden") === "1";
   applyState(saved);
 
-  btn.addEventListener("click", function () {
-    var next = !layout.classList.contains("sidebar-hidden");
-    localStorage.setItem("sdnotes_sidebar_hidden", next ? "1" : "0");
-    applyState(next);
+  hideBtn.addEventListener("click", function () {
+    localStorage.setItem("sdnotes_sidebar_hidden", "1");
+    applyState(true);
   });
 
-  actions.insertBefore(btn, actions.firstChild);
+  showBtn.addEventListener("click", function () {
+    localStorage.setItem("sdnotes_sidebar_hidden", "0");
+    applyState(false);
+  });
+
+  actions.insertBefore(showBtn, actions.firstChild);
 })();
