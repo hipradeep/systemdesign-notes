@@ -1,8 +1,8 @@
 (function () {
   const FILES = {
-    "spotify_design.md": { title: "Spotify — System Design Notes", path: "spotify_design.md" },
-    "irctc_design.md": { title: "IRCTC — System Design Notes", path: "irctc_design.md" },
-    "blinkit_zepto_design.md": { title: "Blinkit / Zepto — Quick Commerce Design", path: "blinkit_zepto_design.md" },
+    "spotify_design.md": { title: "Spotify — System Design Notes", path: "spotify/spotify_design.md" },
+    "irctc_design.md": { title: "IRCTC — System Design Notes", path: "irctc/irctc_design.md" },
+    "blinkit_zepto_design.md": { title: "Blinkit / Zepto — Quick Commerce Design", path: "blinkit-zepto/blinkit_zepto_design.md" },
     "url-shortener/url_shortener_learning_plan.md": {
       title: "URL Shortener — Deep Learning Plan",
       path: "url-shortener/url_shortener_learning_plan.md"
