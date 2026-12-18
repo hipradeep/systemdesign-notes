@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="../../assets/style.css" />
 </head>
 <body>
+
   <header class="topbar">
     <div class="progress-bar" id="progressBar"></div>
     <div class="topbar-inner">
@@ -16,10 +17,9 @@
         <a href="index.html">URL Shortener</a>
         <span>/</span>
         <strong>Phase 0: Requirements &amp; Estimation</strong>
+        <span class="badge">Foundations</span>
       </div>
       <div class="topbar-actions">
-        <a class="btn" href="index.html">Overview</a>
-        <a class="btn" href="phase-1.html">Phase 1 →</a>
         <button class="btn" id="themeToggle" type="button">Dark mode</button>
       </div>
     </div>
@@ -31,61 +31,559 @@
         <p class="sidebar-title">Contents</p>
         <input class="toc-search" id="tocSearch" type="search" placeholder="Filter sections..." aria-label="Filter sections" />
         <ul class="toc" id="tocList">
-          <li><a href="#functional">1. Functional Requirements</a></li>
-          <li><a href="#non-functional">2. Non-Functional Requirements</a></li>
-          <li><a href="#math">3. Back-of-the-Envelope Math</a></li>
-          <li><a href="#api">4. Core API Endpoints</a></li>
+          <li><a href="#overview">Overview</a></li>
+          <li>
+            <a href="#functional">1. Functional Requirements</a>
+            <ul class="toc toc-sub">
+              <li><a href="#in-scope">In Scope vs Non-Goals</a></li>
+              <li><a href="#lifecycle">Link Lifecycle</a></li>
+            </ul>
+          </li>
+          <li>
+            <a href="#nfr">2. Non-Functional Requirements &amp; SLOs</a>
+            <ul class="toc toc-sub">
+              <li><a href="#availability">Availability Math</a></li>
+              <li><a href="#latency">Latency Budget</a></li>
+            </ul>
+          </li>
+          <li>
+            <a href="#math">3. Back-of-the-Envelope Math</a>
+            <ul class="toc toc-sub">
+              <li><a href="#traffic">Traffic (QPS)</a></li>
+              <li><a href="#storage">Storage &amp; Bandwidth</a></li>
+              <li><a href="#cache">Cache Working Set</a></li>
+              <li><a href="#keyspace">Key-Space Sizing</a></li>
+            </ul>
+          </li>
+          <li>
+            <a href="#api">4. Core API Endpoints</a>
+            <ul class="toc toc-sub">
+              <li><a href="#api-contract">REST Contract</a></li>
+              <li><a href="#status-codes">Status Code Semantics</a></li>
+            </ul>
+          </li>
+          <li>
+            <a href="#labs">5. Interactive Labs</a>
+            <ul class="toc toc-sub">
+              <li><a href="#capacity-lab">Capacity Calculator</a></li>
+              <li><a href="#availability-lab">Availability Budget</a></li>
+            </ul>
+          </li>
+          <li><a href="#checkpoint">6. Phase 0 Checkpoint</a></li>
         </ul>
+        <nav class="phase-nav" aria-label="All phases">
+          <p class="sidebar-title">All Phases</p>
+          <a class="current" href="phase-0.html"><span>Requirements &amp; Math</span><span class="pnum">00</span></a>
+          <a href="phase-1.html"><span>HTTP, URL &amp; Protocol</span><span class="pnum">01</span></a>
+          <a href="phase-2.html"><span>Short Codes &amp; Key Space</span><span class="pnum">02</span></a>
+          <a href="phase-3.html"><span>Storage &amp; Partitioning</span><span class="pnum">03</span></a>
+          <a href="phase-4.html"><span>Read Scaling &amp; Caching</span><span class="pnum">04</span></a>
+          <a href="phase-5.html"><span>Analytics Pipelines</span><span class="pnum">05</span></a>
+          <a href="phase-6.html"><span>Security &amp; Multi-Region</span><span class="pnum">06</span></a>
+          <a href="phase-7.html"><span>Build &amp; Verification</span><span class="pnum">07</span></a>
+        </nav>
       </div>
     </aside>
 
     <main class="article">
       <div class="wiki-header">
-        <span class="badge">Phase 00 · Requirements &amp; Math</span>
+        <span class="badge">Phase 0 · Requirements &amp; Math</span>
         <h1>Requirements &amp; Capacity Estimation</h1>
         <p class="lead">
-          Define what the URL shortener must do, its latency/availability SLAs, and the QPS, storage, and bandwidth math
-          that drive every downstream architecture decision.
+          Before drawing boxes and arrows, pin down what the system must do, the availability and latency it must
+          honor, and the QPS, storage, bandwidth, and cache numbers that every later decision depends on.
         </p>
       </div>
 
-      <section id="functional">
-        <h2>1. Functional Requirements</h2>
-        <ul>
-          <li><strong>Shorten URL:</strong> Given a long URL, generate a unique, short alias (e.g., 7-character Base62 code).</li>
-          <li><strong>Redirect:</strong> Given a short code, redirect the user to the original long URL with minimal latency.</li>
-          <li><strong>Custom Aliases (optional):</strong> Allow users to pick a custom slug if available.</li>
-          <li><strong>Expiration / TTL (optional):</strong> Support link expiration or manual deletion.</li>
-          <li><strong>Analytics (async):</strong> Track click counts, referrers, and geo/device metrics off the critical path.</li>
-        </ul>
+      <section id="overview" class="clearfix">
+        <aside class="infobox" aria-label="Phase 0 Summary">
+          <div class="infobox-header">Phase 0 Quick Reference</div>
+          <table>
+            <tr><th>Scope</th><td>Requirements, SLOs, capacity math, API shape</td></tr>
+            <tr><th>Workload</th><td>100M new URLs/month, 100:1 reads</td></tr>
+            <tr><th>Write QPS</th><td>~39 avg / ~116 peak (3x)</td></tr>
+            <tr><th>Read QPS</th><td>~3,860 avg / ~11,600 peak</td></tr>
+            <tr><th>Storage (5 yr)</th><td>~3 TB logical, ~9 TB replicated</td></tr>
+            <tr><th>Availability</th><td>99.99% (≈52.6 min/year)</td></tr>
+            <tr><th>Read p99</th><td>&lt; 10 ms at edge/cache</td></tr>
+            <tr><th>Code Length</th><td>7 chars Base62 (safe headroom)</td></tr>
+          </table>
+        </aside>
+
+        <p>
+          A URL shortener looks trivial—store a URL, return a code, redirect on lookup. The difficulty is almost entirely
+          in the <em>shape</em> of the workload: reads outnumber writes by 100:1, a single hot link can absorb most of the
+          traffic, and the read path must stay fast while the write path stays correct under retries.
+        </p>
+        <p>
+          Phase 0 produces the numbers and constraints that later phases consume. If these assumptions are wrong, the
+          architecture will be wrong in a way no amount of clever code can fix. Estimation is about orders of magnitude,
+          not precision—but the order of magnitude drives whether you need one database or twenty.
+        </p>
       </section>
 
-      <section id="non-functional">
-        <h2>2. Non-Functional Requirements</h2>
+      <section id="functional">
+        <h2>1. Functional Requirements</h2>
+        <p>The system must expose a small, stable contract. Everything else is optional and should be scoped explicitly.</p>
+
+        <h3 id="in-scope">1.1 In Scope vs. Non-Goals (v1)</h3>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Capability</th>
+                <th>In Scope (v1)</th>
+                <th>Non-Goal / Deferred</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Shorten</strong></td>
+                <td>Accept <code>http</code>/<code>https</code> URLs, validate, return a unique Base62 code.</td>
+                <td>File uploads, content hosting, HTML rendering.</td>
+              </tr>
+              <tr>
+                <td><strong>Redirect</strong></td>
+                <td><code>302 Found</code> with <code>Location</code> header, minimal latency.</td>
+                <td>Client-side JavaScript redirects, interstitial pages.</td>
+              </tr>
+              <tr>
+                <td><strong>Custom alias</strong></td>
+                <td>Optional user-chosen slug with global uniqueness and reserved-word checks.</td>
+                <td>Auction/marketplace for premium aliases.</td>
+              </tr>
+              <tr>
+                <td><strong>Expiration</strong></td>
+                <td>Optional <code>expires_at</code>, manual delete, abuse revocation.</td>
+                <td>Complex per-click or per-geo rules.</td>
+              </tr>
+              <tr>
+                <td><strong>Analytics</strong></td>
+                <td>Async click counts, referrer, geo, device; never on the redirect path.</td>
+                <td>Real-time dashboards, attribution modeling, billing.</td>
+              </tr>
+              <tr>
+                <td><strong>Management</strong></td>
+                <td>List, inspect, and revoke links by owner/API key.</td>
+                <td>Team RBAC, social graph, comments, folders.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="lifecycle">1.2 Link Lifecycle</h3>
+        <p>Every code moves through a small state machine. Modeling these states up front avoids awkward migrations later.</p>
+        <div class="diagram">            POST /v1/urls            TTL reached / DELETE
+   (none) ----------------> [active] -------------------> [expired]
+                                |  ^                          |
+                   abuse block  |  | unblock                  | purge job
+                                v  |                          v
+                            [blocked]                     [deleted]</div>
         <ul>
-          <li><strong>High Availability:</strong> 99.99% uptime—if redirects fail, every shared link breaks.</li>
-          <li><strong>Low Latency:</strong> Redirects &lt; 10 ms p99 at the edge/cache; writes &lt; 100 ms p99.</li>
-          <li><strong>Read-Heavy Workload:</strong> 100:1 (or 99:1) read-to-write ratio.</li>
-          <li><strong>Durability &amp; Uniqueness:</strong> Once created, a short code must never collide or be lost.</li>
+          <li><strong>active:</strong> Redirects normally with <code>302</code>.</li>
+          <li><strong>expired:</strong> Returns <code>410 Gone</code> (tells crawlers to drop it) instead of <code>404</code>.</li>
+          <li><strong>blocked:</strong> Returns <code>451 Unavailable For Legal Reasons</code> or a safety page; still counted for abuse review.</li>
+          <li><strong>deleted:</strong> Hard-removed after a retention window; code may be tombstoned to prevent reuse of a known-bad alias.</li>
         </ul>
+
+        <div class="callout callout-warn">
+          <strong class="callout-title">Custom Alias = Global Namespace Problem</strong>
+          A custom alias is not just a string field—it competes with generated codes in the same namespace.
+          Reserve prefixes (<code>api</code>, <code>admin</code>, <code>static</code>), enforce a length/charset policy,
+          and decide whether deleted aliases can ever be re-registered (usually: no, to avoid link hijacking).
+        </div>
+      </section>
+
+      <section id="nfr">
+        <h2>2. Non-Functional Requirements &amp; SLOs</h2>
+        <p>
+          Redirects are the product. If they fail, every link ever shared breaks at once, so the read path gets the
+          strictest targets and the most redundancy.
+        </p>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Property</th>
+                <th>Target</th>
+                <th>Why It Matters</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Availability</strong></td>
+                <td>99.99% for redirects; 99.9% for writes/analytics</td>
+                <td>Redirects are user-facing and break shared links; writes can tolerate brief degradation.</td>
+              </tr>
+              <tr>
+                <td><strong>Read latency</strong></td>
+                <td>p99 &lt; 10 ms at edge/cache; p99 &lt; 50 ms on origin fallback</td>
+                <td>Users notice redirect delay; latency also sets concurrency via Little's Law.</td>
+              </tr>
+              <tr>
+                <td><strong>Write latency</strong></td>
+                <td>p99 &lt; 100 ms</td>
+                <td>Creating a link is interactive; retries must be idempotent.</td>
+              </tr>
+              <tr>
+                <td><strong>Durability</strong></td>
+                <td>Zero loss after <code>201 Created</code></td>
+                <td>A lost link silently breaks for its owner; replicate before acknowledging.</td>
+              </tr>
+              <tr>
+                <td><strong>Uniqueness</strong></td>
+                <td>No two live records share a code</td>
+                <td>Collisions redirect users to the wrong destination—a correctness and security bug.</td>
+              </tr>
+              <tr>
+                <td><strong>Consistency</strong></td>
+                <td>Strong uniqueness; read-after-write for creator</td>
+                <td>The creator should see their new link immediately; other regions may converge eventually.</td>
+              </tr>
+              <tr>
+                <td><strong>Operability</strong></td>
+                <td>Graceful degradation when cache/analytics fail</td>
+                <td>An analytics outage must never break redirects.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="availability">2.1 Availability Math (The Cost of Nines)</h3>
+        <p>Each additional nine roughly multiplies cost and operational complexity. Put the target in minutes so trade-offs are concrete.</p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>SLA</th>
+                <th>Downtime / Year</th>
+                <th>Downtime / Month</th>
+                <th>Downtime / Week</th>
+                <th>Downtime / Day</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><code>99.9%</code></td><td>8h 45m 36s</td><td>43m 48s</td><td>10m 6s</td><td>1m 26s</td></tr>
+              <tr><td><code>99.95%</code></td><td>4h 22m 48s</td><td>21m 54s</td><td>5m 3s</td><td>43s</td></tr>
+              <tr><td><strong><code>99.99%</code></strong></td><td><strong>52m 34s</strong></td><td><strong>4m 23s</strong></td><td><strong>60.7s</strong></td><td><strong>8.6s</strong></td></tr>
+              <tr><td><code>99.999%</code></td><td>5m 15s</td><td>26.3s</td><td>6.0s</td><td>0.9s</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          The error budget is what lets you ship. At 99.99%, a 52-minute annual budget is consumed by roughly one bad
+          deploy or one regional failover event—so deploy safety (canaries, rollback) matters as much as infrastructure.
+        </p>
+
+        <h3 id="latency">2.2 Read Path Latency Budget (p99 &lt; 10 ms)</h3>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Stage</th>
+                <th>Budget</th>
+                <th>Notes</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>TLS / edge handshake (resumed)</td><td>1–3 ms</td><td>Keep-alive and session resumption avoid full handshakes.</td></tr>
+              <tr><td>Edge KV / CDN lookup</td><td>0.2–1 ms</td><td>Serves hot redirects without touching origin.</td></tr>
+              <tr><td>L1 in-process cache</td><td>&lt; 0.1 ms</td><td>TinyLFU/LRU in the API worker; per-instance.</td></tr>
+              <tr><td>L2 Redis round-trip</td><td>0.5–1 ms</td><td>Cluster hop; dominates cache-hit latency.</td></tr>
+              <tr><td>Origin DB fallback</td><td>2–5 ms</td><td>Miss path only; must be rare or p99 blows up.</td></tr>
+              <tr><td>Serialization + network</td><td>1–2 ms</td><td>Header write + egress.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout callout-danger">
+          <strong class="callout-title">A Database-Backed Redirect Cannot Meet p99 &lt; 10 ms at Scale</strong>
+          At ~11,600 peak reads/s and 5 ms per DB query, Little's Law implies ~58 concurrent queries—and p99 tail latency
+          on a shared database is far worse than the average. The 10 ms target is only achievable with edge/L1/L2 cache
+          hits; the database is the miss path, not the default path.
+        </div>
       </section>
 
       <section id="math">
         <h2>3. Back-of-the-Envelope Math</h2>
-        <pre><code>Assumptions: 100M new URLs/month (~40 writes/s), 100:1 read:write ratio
+        <p>
+          Start from a few defensible assumptions, then derive everything else. Change an assumption and re-run the
+          arithmetic; the labs below make that fast.
+        </p>
+        <pre><code>Assumptions
+-----------
+New URLs / month       = 100,000,000
+Read : write ratio     = 100 : 1
+Record size            = 500 B (code, long URL, owner, timestamps, TTL, flags)
+Retention              = 60 months (5 years)
+Replication factor     = 3
+Peak factor            = 3x average
+Seconds / month        = 30 × 86,400 = 2,592,000</code></pre>
 
-Write QPS   = 100,000,000 / (30 × 86,400) ≈ 38.6 writes/s (Peak ~100/s)
-Read QPS    = 40 × 100 = 4,000 reads/s (Peak ~10,000–12,000 reads/s)
-Storage/5yr = 100M/mo × 60 mo × 500 bytes/record ≈ 3 TB
-Cache (20%) = 20% of daily reads ≈ 17 GB–50 GB in Redis</code></pre>
+        <h3 id="traffic">3.1 Traffic (QPS)</h3>
+        <pre><code>Write QPS       = 100,000,000 / 2,592,000      ≈ 38.6 writes/s
+Peak write QPS  = 38.6 × 3                      ≈ 116 writes/s
+Read QPS        = 38.6 × 100                    ≈ 3,860 reads/s
+Peak read QPS   = 3,860 × 3                     ≈ 11,600 reads/s</code></pre>
+        <p>
+          The 100:1 ratio is the defining property. Writes are cheap to serve but must be strictly correct; reads are
+          correctness-sensitive only on the hot path and can be served from many layers.
+        </p>
+
+        <h3 id="storage">3.2 Storage, Replication &amp; Bandwidth</h3>
+        <pre><code>Records (5 yr)   = 100,000,000 × 60             = 6,000,000,000
+Logical bytes    = 6.0B × 500 B                 = 3.0 TB
+Replicated       = 3.0 TB × 3                   = 9.0 TB
++ index/overhead = 9.0 TB × 1.3                 ≈ 11.7 TB raw
+
+Redirect response ≈ 500 B (headers + tiny body)
+Avg egress        = 3,860 × 500 B               ≈ 1.93 MB/s ≈ 15.4 Mbps
+Peak egress       = 11,600 × 500 B              ≈ 5.8 MB/s  ≈ 46 Mbps
+Write ingress     = 38.6 × 1 KB                 ≈ 39 KB/s (negligible)</code></pre>
+        <p>
+          Storage is modest—single-digit terabytes of logical data—so the challenge is not volume but <em>access
+          pattern</em>: random reads, hot-key skew, and low-latency lookup. Bandwidth is dominated by redirect egress,
+          which is why edge caching pays for itself.
+        </p>
+
+        <h3 id="cache">3.3 Cache Working Set &amp; Concurrency</h3>
+        <pre><code>Daily reads            = 3,860 × 86,400          ≈ 333.5M
+Distinct working set   = 20% of daily reads      ≈ 66.7M keys
+Entry overhead         = 250–750 B per key+value
+Working-set RAM        ≈ 17 GB – 50 GB
+
+Little's Law: concurrent in-flight = QPS × latency
+Peak reads             = 11,600 × 0.010 s        ≈ 116 concurrent</code></pre>
+        <p>
+          Sizing cache RAM to the <em>distinct</em> daily working set (not total reads) is the key insight. Zipf-distributed
+          traffic means a small fraction of links serves most requests; the labs in Phase 4 turn this into a hit-rate model.
+        </p>
+
+        <h3 id="keyspace">3.4 Key-Space Sizing</h3>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Length (Base62)</th>
+                <th>Key Space</th>
+                <th>Utilization @ 6B codes</th>
+                <th>Verdict</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>6 chars</td><td><code>62^6</code> ≈ 56.8B</td><td>~10.6%</td><td>Workable but collision risk rises; little headroom for growth.</td></tr>
+              <tr><td><strong>7 chars</strong></td><td><strong><code>62^7</code> ≈ 3.52T</strong></td><td><strong>~0.17%</strong></td><td><strong>Recommended default:</strong> years of runway with low collision probability.</td></tr>
+              <tr><td>8 chars</td><td><code>62^8</code> ≈ 218T</td><td>~0.003%</td><td>Extra safety, longer links; use only if enumeration/threat model demands it.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          With 6 billion codes needed over five years, 6-character codes consume over 10% of the namespace—high enough
+          that the birthday-bound collision probability becomes operationally relevant. Seven characters drops utilization
+          below 0.2% and is the safer default. Phase 2 covers the generation strategies that exploit this space.
+        </p>
       </section>
 
       <section id="api">
         <h2>4. Core API Endpoints</h2>
+        <p>
+          Keep the surface small and RESTful. The redirect endpoint is special: it is hot, public, and must never depend
+          on the write path.
+        </p>
+
+        <h3 id="api-contract">4.1 REST Contract</h3>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Method</th>
+                <th>Path</th>
+                <th>Purpose</th>
+                <th>Success</th>
+                <th>Common Errors</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>POST</code></td>
+                <td><code>/v1/urls</code></td>
+                <td>Create a short link</td>
+                <td><code>201</code> / <code>200</code> (idempotent replay)</td>
+                <td><code>400</code>, <code>409</code>, <code>422</code>, <code>429</code></td>
+              </tr>
+              <tr>
+                <td><code>GET</code></td>
+                <td><code>/{code}</code></td>
+                <td>Redirect to the long URL</td>
+                <td><code>302</code> + <code>Location</code></td>
+                <td><code>404</code>, <code>410</code>, <code>429</code></td>
+              </tr>
+              <tr>
+                <td><code>GET</code></td>
+                <td><code>/v1/urls/{code}</code></td>
+                <td>Inspect link metadata</td>
+                <td><code>200</code></td>
+                <td><code>404</code></td>
+              </tr>
+              <tr>
+                <td><code>DELETE</code></td>
+                <td><code>/v1/urls/{code}</code></td>
+                <td>Revoke a link</td>
+                <td><code>204</code></td>
+                <td><code>404</code></td>
+              </tr>
+              <tr>
+                <td><code>GET</code></td>
+                <td><code>/v1/urls/{code}/stats</code></td>
+                <td>Analytics summary (async data)</td>
+                <td><code>200</code></td>
+                <td><code>404</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <pre><code>POST /v1/urls
+Idempotency-Key: 9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d
+Content-Type: application/json
+
+{
+  "long_url": "https://example.com/launch?utm_source=email#pricing",
+  "custom_alias": "launch26",
+  "expires_at": "2027-01-01T00:00:00Z"
+}
+
+HTTP/1.1 201 Created
+Location: https://short.ly/launch26</code></pre>
+
+        <h3 id="status-codes">4.2 Status Code Semantics</h3>
         <ul>
-          <li><code>POST /api/v1/urls</code> — Body: <code>{ longUrl, customAlias?, expiresAt? }</code> → Returns <code>201 Created</code> with <code>shortUrl</code>.</li>
-          <li><code>GET /{shortCode}</code> — Returns <code>301</code> (permanent, browser-cached) or <code>302</code> (temporary, analytics-friendly) with <code>Location</code> header.</li>
+          <li><code>200 OK</code> — safe replay of a request with a matching <code>Idempotency-Key</code> (no duplicate created).</li>
+          <li><code>201 Created</code> — new record persisted and replicated.</li>
+          <li><code>302 Found</code> — active link; use <code>302</code> (not <code>301</code>) so clicks stay countable and takedowns propagate.</li>
+          <li><code>400 Bad Request</code> — malformed URL or disallowed scheme.</li>
+          <li><code>404 Not Found</code> — code never existed.</li>
+          <li><code>409 Conflict</code> — custom alias already taken.</li>
+          <li><code>410 Gone</code> — link expired or intentionally revoked; tells crawlers to drop it.</li>
+          <li><code>422 Unprocessable Entity</code> — self-loop or blocked destination domain.</li>
+          <li><code>429 Too Many Requests</code> — rate limit; include <code>Retry-After</code>.</li>
         </ul>
+        <p>
+          Detailed redirect caching, <code>HEAD</code> handling, and <code>301</code> vs <code>302</code> trade-offs are
+          covered in <a href="phase-1.html">Phase 1</a>.
+        </p>
+      </section>
+
+      <section id="labs">
+        <h2>5. Interactive Labs</h2>
+        <p>Change the assumptions and watch the downstream numbers move. These models are intentionally simple; their job is to make trade-offs visible.</p>
+
+        <div class="lab-card" id="capacity-lab">
+          <div class="lab-header">
+            <h4 class="lab-title">Interactive Lab 1: QPS, Storage &amp; Cache Calculator</h4>
+            <span class="badge">Capacity model</span>
+          </div>
+          <div class="range-row">
+            <label for="capMonthly">New URLs / month</label>
+            <input id="capMonthly" type="range" min="10" max="1000" step="10" value="100" />
+            <span class="range-val" id="capMonthlyVal">100M</span>
+          </div>
+          <div class="range-row">
+            <label for="capRatio">Read : write ratio</label>
+            <input id="capRatio" type="range" min="10" max="1000" step="10" value="100" />
+            <span class="range-val" id="capRatioVal">100:1</span>
+          </div>
+          <div class="range-row">
+            <label for="capBytes">Bytes / record</label>
+            <input id="capBytes" type="range" min="200" max="2000" step="50" value="500" />
+            <span class="range-val" id="capBytesVal">500 B</span>
+          </div>
+          <div class="range-row">
+            <label for="capMonths">Retention (months)</label>
+            <input id="capMonths" type="range" min="12" max="120" step="12" value="60" />
+            <span class="range-val" id="capMonthsVal">60</span>
+          </div>
+          <div class="range-row">
+            <label for="capPeak">Peak factor</label>
+            <input id="capPeak" type="range" min="2" max="10" step="1" value="3" />
+            <span class="range-val" id="capPeakVal">3x</span>
+          </div>
+          <div class="lab-grid" id="capOutput"></div>
+          <div id="capStatus"></div>
+        </div>
+
+        <div class="lab-card" id="availability-lab">
+          <div class="lab-header">
+            <h4 class="lab-title">Interactive Lab 2: Availability &amp; Error Budget</h4>
+            <span class="badge">SLO math</span>
+          </div>
+          <div class="input-row">
+            <label for="availSelect">Target SLA</label>
+            <select class="select-input" id="availSelect">
+              <option value="99.9">99.9% (three nines)</option>
+              <option value="99.95">99.95%</option>
+              <option value="99.99" selected>99.99% (four nines)</option>
+              <option value="99.999">99.999% (five nines)</option>
+            </select>
+          </div>
+          <div class="lab-grid" id="availOutput"></div>
+          <div id="availStatus"></div>
+        </div>
+      </section>
+
+      <section id="checkpoint">
+        <h2>6. Phase 0 Checkpoint (Self-Test)</h2>
+
+        <div class="qa-item">
+          <strong>1. Scale Assumption:</strong> If new URLs grow from 100M/month to 1B/month, what happens to write QPS, read QPS, and 5-year logical storage?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              Everything scales by 10×: write QPS goes from ~39 to ~386 (peak ~1,160), read QPS from ~3,860 to ~38,600
+              (peak ~116,000), and logical storage from ~3 TB to ~30 TB (~90 TB replicated). This is the point where a
+              single database and a simple cache stop being viable, so partitioning and multi-tier caching become mandatory.
+            </div>
+          </details>
+        </div>
+
+        <div class="qa-item">
+          <strong>2. Latency Target:</strong> A teammate proposes serving every redirect with a direct database query. Why can this not meet a p99 &lt; 10 ms target at 12,000 peak reads/s?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              Little's Law says concurrency = QPS × latency, so 12,000 × 5 ms implies ~60 concurrent queries just for
+              average load, and a shared database's p99 tail is far above its average. Connection pools, lock contention,
+              and index/cache misses compound the tail. The 10 ms target is only achievable when the vast majority of
+              reads hit edge/L1/L2 cache; the database is the rare miss path, not the default path.
+            </div>
+          </details>
+        </div>
+
+        <div class="qa-item">
+          <strong>3. Availability Budget:</strong> Your SLA is 99.99%. How much downtime does that permit per month, and what does that imply about deploys?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              99.99% permits about <strong>4 minutes 23 seconds per month</strong> (≈52.6 minutes per year). A single bad
+              deploy or one slow regional failover can consume the entire budget, so you need canary rollouts, automated
+              rollback, health-gated traffic shifts, and redundancy on the read path—not just more servers.
+            </div>
+          </details>
+        </div>
+
+        <div class="qa-item">
+          <strong>4. Requirements Pushback:</strong> A stakeholder asks for "real-time click counts on the dashboard." What do you push back on, and what do you offer instead?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              Counting clicks synchronously on the redirect path would add a write per read, destroy the 100:1 read
+              advantage, and make analytics failures break redirects. Instead, emit a click event asynchronously to a
+              durable queue (Kafka), aggregate in a stream processor, and serve near-real-time counts from an OLAP store.
+              Also note that <code>301</code> caching silently drops clicks; use <code>302</code> with
+              <code>Cache-Control: public, max-age=0, s-maxage=...</code> so the edge still sees every click.
+            </div>
+          </details>
+        </div>
       </section>
 
       <nav class="pager" aria-label="Phase navigation">
@@ -100,6 +598,8 @@ Cache (20%) = 20% of daily reads ≈ 17 GB–50 GB in Redis</code></pre>
       </nav>
     </main>
   </div>
+
   <script src="../../assets/app.js"></script>
+  <script src="../../assets/phase-0.js"></script>
 </body>
 </html>
