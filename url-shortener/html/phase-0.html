@@ -91,7 +91,7 @@
         <h1>Requirements &amp; Capacity Estimation</h1>
         <p class="lead">
           Before drawing boxes and arrows, pin down what the system must do, the availability and latency it must
-          honor, and the QPS, storage, bandwidth, and cache numbers that every later decision depends on.
+          honor, and the QPS (Queries Per Second), storage, bandwidth, and cache numbers that every later decision depends on.
         </p>
       </div>
 
@@ -320,7 +320,7 @@ Replication factor     = 3
 Peak factor            = 3x average
 Seconds / month        = 30 × 86,400 = 2,592,000</code></pre>
 
-        <h3 id="traffic">3.1 Traffic (QPS)</h3>
+        <h3 id="traffic">3.1 Traffic (QPS — Queries Per Second)</h3>
         <pre><code>Write QPS       = 100,000,000 / 2,592,000      ≈ 38.6 writes/s
 Peak write QPS  = 38.6 × 3                      ≈ 116 writes/s
 Read QPS        = 38.6 × 100                    ≈ 3,860 reads/s
