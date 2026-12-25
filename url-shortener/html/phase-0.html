@@ -1,11 +1,13 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Phase 0: Requirements &amp; Estimation — URL Shortener Wiki</title>
   <link rel="stylesheet" href="../../assets/style.css" />
 </head>
+
 <body>
 
   <header class="topbar">
@@ -29,7 +31,8 @@
     <aside class="sidebar">
       <div class="sidebar-box">
         <p class="sidebar-title">Contents</p>
-        <input class="toc-search" id="tocSearch" type="search" placeholder="Filter sections..." aria-label="Filter sections" />
+        <input class="toc-search" id="tocSearch" type="search" placeholder="Filter sections..."
+          aria-label="Filter sections" />
         <ul class="toc" id="tocList">
           <li><a href="#overview">Overview</a></li>
           <li>
@@ -91,7 +94,8 @@
         <h1>Requirements &amp; Capacity Estimation</h1>
         <p class="lead">
           Before drawing boxes and arrows, pin down what the system must do, the availability and latency it must
-          honor, and the QPS (Queries Per Second), storage, bandwidth, and cache numbers that every later decision depends on.
+          honor, and the QPS (Queries Per Second), storage, bandwidth, and cache numbers that every later decision
+          depends on.
         </p>
       </div>
 
@@ -99,20 +103,46 @@
         <aside class="infobox" aria-label="Phase 0 Summary">
           <div class="infobox-header">Phase 0 Quick Reference</div>
           <table>
-            <tr><th>Scope</th><td>Requirements, SLOs, capacity math, API shape</td></tr>
-            <tr><th>Workload</th><td>100M new URLs/month, 100:1 reads</td></tr>
-            <tr><th>Write QPS</th><td>~39 avg / ~116 peak (3x)</td></tr>
-            <tr><th>Read QPS</th><td>~3,860 avg / ~11,600 peak</td></tr>
-            <tr><th>Storage (5 yr)</th><td>~3 TB logical, ~9 TB replicated</td></tr>
-            <tr><th>Availability</th><td>99.99% (≈52.6 min/year)</td></tr>
-            <tr><th>Read p99</th><td>&lt; 10 ms at edge/cache</td></tr>
-            <tr><th>Code Length</th><td>7 chars Base62 (safe headroom)</td></tr>
+            <tr>
+              <th>Scope</th>
+              <td>Requirements, SLOs, capacity math, API shape</td>
+            </tr>
+            <tr>
+              <th>Workload</th>
+              <td>100M new URLs/month, 100:1 reads</td>
+            </tr>
+            <tr>
+              <th>Write QPS</th>
+              <td>~39 avg / ~116 peak (3x)</td>
+            </tr>
+            <tr>
+              <th>Read QPS</th>
+              <td>~3,860 avg / ~11,600 peak</td>
+            </tr>
+            <tr>
+              <th>Storage (5 yr)</th>
+              <td>~3 TB logical, ~9 TB replicated</td>
+            </tr>
+            <tr>
+              <th>Availability</th>
+              <td>99.99% (≈52.6 min/year)</td>
+            </tr>
+            <tr>
+              <th>Read p99</th>
+              <td>&lt; 10 ms at edge/cache</td>
+            </tr>
+            <tr>
+              <th>Code Length</th>
+              <td>7 chars Base62 (safe headroom)</td>
+            </tr>
           </table>
         </aside>
 
         <p>
-          A URL shortener looks trivial—store a URL, return a code, redirect on lookup. The difficulty is almost entirely
-          in the <em>shape</em> of the workload: reads outnumber writes by 100:1, a single hot link can absorb most of the
+          A URL shortener looks trivial—store a URL, return a code, redirect on lookup. The difficulty is almost
+          entirely
+          in the <em>shape</em> of the workload: reads outnumber writes by 100:1, a single hot link can absorb most of
+          the
           traffic, and the read path must stay fast while the write path stays correct under retries.
         </p>
         <p>
@@ -124,7 +154,8 @@
 
       <section id="functional">
         <h2>1. Functional Requirements</h2>
-        <p>The system must expose a small, stable contract. Everything else is optional and should be scoped explicitly.</p>
+        <p>The system must expose a small, stable contract. Everything else is optional and should be scoped explicitly.
+        </p>
 
         <h3 id="in-scope">1.1 In Scope vs. Non-Goals (v1)</h3>
         <div class="table-wrap">
@@ -171,27 +202,31 @@
           </table>
         </div>
         <ul>
-          <li><strong>Content hosting:</strong> Storing files, media, or HTML pages directly; the service only maps short codes to destination URLs.</li>
-          <li><strong>Client-side redirects &amp; interstitials:</strong> Serving JavaScript redirect pages or intermediate preview/ad screens instead of a direct HTTP <code>302</code>.</li>
-          <li><strong>Alias marketplace:</strong> Auctioning, pricing, or trading premium custom slugs.</li>
-          <li><strong>Dynamic routing rules:</strong> Conditional redirects based on per-click limits, geography, or device type.</li>
-          <li><strong>Real-time dashboards &amp; billing:</strong> Live streaming analytics UIs, attribution modeling, or usage-based invoicing.</li>
-          <li><strong>Team RBAC &amp; social features:</strong> Organization role permissions, folders, comments, or social graphs.</li>
+          <li><strong>Content hosting:</strong> Storing files, media, or HTML pages directly; the service only maps
+            short codes to destination URLs.</li>
+          <li><strong>Client-side redirects &amp; interstitials:</strong> Serving JavaScript redirect pages or
+            intermediate preview/ad screens instead of a direct HTTP <code>302</code>.</li>
+          <li><strong>Team RBAC &amp; social features:</strong> Organization role permissions, folders, comments, or
+            social graphs.</li>
         </ul>
 
         <h3 id="lifecycle">1.2 Link Lifecycle</h3>
-        <p>Every code moves through a small state machine. Modeling these states up front avoids awkward migrations later.</p>
-        <div class="diagram">            POST /v1/urls            TTL reached / DELETE
-   (none) ----------------> [active] -------------------> [expired]
-                                |  ^                          |
-                   abuse block  |  | unblock                  | purge job
-                                v  |                          v
-                            [blocked]                     [deleted]</div>
+        <p>Every code moves through a small state machine. Modeling these states up front avoids awkward migrations
+          later.</p>
+        <div class="diagram"> POST /v1/urls TTL reached / DELETE
+          (none) ----------------> [active] -------------------> [expired]
+          | ^ |
+          abuse block | | unblock | purge job
+          v | v
+          [blocked] [deleted]</div>
         <ul>
           <li><strong>active:</strong> Redirects normally with <code>302</code>.</li>
-          <li><strong>expired:</strong> Returns <code>410 Gone</code> (tells crawlers to drop it) instead of <code>404</code>.</li>
-          <li><strong>blocked:</strong> Returns <code>451 Unavailable For Legal Reasons</code> or a safety page; still counted for abuse review.</li>
-          <li><strong>deleted:</strong> Hard-removed after a retention window; code may be tombstoned to prevent reuse of a known-bad alias.</li>
+          <li><strong>expired:</strong> Returns <code>410 Gone</code> (tells crawlers to drop it) instead of
+            <code>404</code>.</li>
+          <li><strong>blocked:</strong> Returns <code>451 Unavailable For Legal Reasons</code> or a safety page; still
+            counted for abuse review.</li>
+          <li><strong>deleted:</strong> Hard-removed after a retention window; code may be tombstoned to prevent reuse
+            of a known-bad alias.</li>
         </ul>
 
         <div class="callout callout-warn">
@@ -259,7 +294,8 @@
         </div>
 
         <h3 id="availability">2.1 Availability Math (The Cost of Nines)</h3>
-        <p>Each additional nine roughly multiplies cost and operational complexity. Put the target in minutes so trade-offs are concrete.</p>
+        <p>Each additional nine roughly multiplies cost and operational complexity. Put the target in minutes so
+          trade-offs are concrete.</p>
         <div class="table-wrap">
           <table class="data-table">
             <thead>
@@ -272,10 +308,34 @@
               </tr>
             </thead>
             <tbody>
-              <tr><td><code>99.9%</code></td><td>8h 45m 36s</td><td>43m 48s</td><td>10m 6s</td><td>1m 26s</td></tr>
-              <tr><td><code>99.95%</code></td><td>4h 22m 48s</td><td>21m 54s</td><td>5m 3s</td><td>43s</td></tr>
-              <tr><td><strong><code>99.99%</code></strong></td><td><strong>52m 34s</strong></td><td><strong>4m 23s</strong></td><td><strong>60.7s</strong></td><td><strong>8.6s</strong></td></tr>
-              <tr><td><code>99.999%</code></td><td>5m 15s</td><td>26.3s</td><td>6.0s</td><td>0.9s</td></tr>
+              <tr>
+                <td><code>99.9%</code></td>
+                <td>8h 45m 36s</td>
+                <td>43m 48s</td>
+                <td>10m 6s</td>
+                <td>1m 26s</td>
+              </tr>
+              <tr>
+                <td><code>99.95%</code></td>
+                <td>4h 22m 48s</td>
+                <td>21m 54s</td>
+                <td>5m 3s</td>
+                <td>43s</td>
+              </tr>
+              <tr>
+                <td><strong><code>99.99%</code></strong></td>
+                <td><strong>52m 34s</strong></td>
+                <td><strong>4m 23s</strong></td>
+                <td><strong>60.7s</strong></td>
+                <td><strong>8.6s</strong></td>
+              </tr>
+              <tr>
+                <td><code>99.999%</code></td>
+                <td>5m 15s</td>
+                <td>26.3s</td>
+                <td>6.0s</td>
+                <td>0.9s</td>
+              </tr>
             </tbody>
           </table>
         </div>
@@ -295,18 +355,43 @@
               </tr>
             </thead>
             <tbody>
-              <tr><td>TLS / edge handshake (resumed)</td><td>1–3 ms</td><td>Keep-alive and session resumption avoid full handshakes.</td></tr>
-              <tr><td>Edge KV / CDN lookup</td><td>0.2–1 ms</td><td>Serves hot redirects without touching origin.</td></tr>
-              <tr><td>L1 in-process cache</td><td>&lt; 0.1 ms</td><td>TinyLFU/LRU in the API worker; per-instance.</td></tr>
-              <tr><td>L2 Redis round-trip</td><td>0.5–1 ms</td><td>Cluster hop; dominates cache-hit latency.</td></tr>
-              <tr><td>Origin DB fallback</td><td>2–5 ms</td><td>Miss path only; must be rare or p99 blows up.</td></tr>
-              <tr><td>Serialization + network</td><td>1–2 ms</td><td>Header write + egress.</td></tr>
+              <tr>
+                <td>TLS / edge handshake (resumed)</td>
+                <td>1–3 ms</td>
+                <td>Keep-alive and session resumption avoid full handshakes.</td>
+              </tr>
+              <tr>
+                <td>Edge KV / CDN lookup</td>
+                <td>0.2–1 ms</td>
+                <td>Serves hot redirects without touching origin.</td>
+              </tr>
+              <tr>
+                <td>L1 in-process cache</td>
+                <td>&lt; 0.1 ms</td>
+                <td>TinyLFU/LRU in the API worker; per-instance.</td>
+              </tr>
+              <tr>
+                <td>L2 Redis round-trip</td>
+                <td>0.5–1 ms</td>
+                <td>Cluster hop; dominates cache-hit latency.</td>
+              </tr>
+              <tr>
+                <td>Origin DB fallback</td>
+                <td>2–5 ms</td>
+                <td>Miss path only; must be rare or p99 blows up.</td>
+              </tr>
+              <tr>
+                <td>Serialization + network</td>
+                <td>1–2 ms</td>
+                <td>Header write + egress.</td>
+              </tr>
             </tbody>
           </table>
         </div>
         <div class="callout callout-danger">
           <strong class="callout-title">A Database-Backed Redirect Cannot Meet p99 &lt; 10 ms at Scale</strong>
-          At ~11,600 peak reads/s and 5 ms per DB query, Little's Law implies ~58 concurrent queries—and p99 tail latency
+          At ~11,600 peak reads/s and 5 ms per DB query, Little's Law implies ~58 concurrent queries—and p99 tail
+          latency
           on a shared database is far worse than the average. The 10 ms target is only achievable with edge/L1/L2 cache
           hits; the database is the miss path, not the default path.
         </div>
@@ -350,7 +435,7 @@ Peak egress       = 11,600 × 500 B              ≈ 5.8 MB/s  ≈ 46 Mbps
 Write ingress     = 38.6 × 1 KB                 ≈ 39 KB/s (negligible)</code></pre>
         <p>
           Storage is modest—single-digit terabytes of logical data—so the challenge is not volume but <em>access
-          pattern</em>: random reads, hot-key skew, and low-latency lookup. Bandwidth is dominated by redirect egress,
+            pattern</em>: random reads, hot-key skew, and low-latency lookup. Bandwidth is dominated by redirect egress,
           which is why edge caching pays for itself.
         </p>
 
@@ -363,8 +448,10 @@ Working-set RAM        ≈ 17 GB – 50 GB
 Little's Law: concurrent in-flight = QPS × latency
 Peak reads             = 11,600 × 0.010 s        ≈ 116 concurrent</code></pre>
         <p>
-          Sizing cache RAM to the <em>distinct</em> daily working set (not total reads) is the key insight. Zipf-distributed
-          traffic means a small fraction of links serves most requests; the labs in Phase 4 turn this into a hit-rate model.
+          Sizing cache RAM to the <em>distinct</em> daily working set (not total reads) is the key insight.
+          Zipf-distributed
+          traffic means a small fraction of links serves most requests; the labs in Phase 4 turn this into a hit-rate
+          model.
         </p>
 
         <h3 id="keyspace">3.4 Key-Space Sizing</h3>
@@ -379,15 +466,31 @@ Peak reads             = 11,600 × 0.010 s        ≈ 116 concurrent</code></pre
               </tr>
             </thead>
             <tbody>
-              <tr><td>6 chars</td><td><code>62^6</code> ≈ 56.8B</td><td>~10.6%</td><td>Workable but collision risk rises; little headroom for growth.</td></tr>
-              <tr><td><strong>7 chars</strong></td><td><strong><code>62^7</code> ≈ 3.52T</strong></td><td><strong>~0.17%</strong></td><td><strong>Recommended default:</strong> years of runway with low collision probability.</td></tr>
-              <tr><td>8 chars</td><td><code>62^8</code> ≈ 218T</td><td>~0.003%</td><td>Extra safety, longer links; use only if enumeration/threat model demands it.</td></tr>
+              <tr>
+                <td>6 chars</td>
+                <td><code>62^6</code> ≈ 56.8B</td>
+                <td>~10.6%</td>
+                <td>Workable but collision risk rises; little headroom for growth.</td>
+              </tr>
+              <tr>
+                <td><strong>7 chars</strong></td>
+                <td><strong><code>62^7</code> ≈ 3.52T</strong></td>
+                <td><strong>~0.17%</strong></td>
+                <td><strong>Recommended default:</strong> years of runway with low collision probability.</td>
+              </tr>
+              <tr>
+                <td>8 chars</td>
+                <td><code>62^8</code> ≈ 218T</td>
+                <td>~0.003%</td>
+                <td>Extra safety, longer links; use only if enumeration/threat model demands it.</td>
+              </tr>
             </tbody>
           </table>
         </div>
         <p>
           With 6 billion codes needed over five years, 6-character codes consume over 10% of the namespace—high enough
-          that the birthday-bound collision probability becomes operationally relevant. Seven characters drops utilization
+          that the birthday-bound collision probability becomes operationally relevant. Seven characters drops
+          utilization
           below 0.2% and is the safer default. Phase 2 covers the generation strategies that exploit this space.
         </p>
       </section>
@@ -466,9 +569,11 @@ Location: https://short.ly/launch26</code></pre>
 
         <h3 id="status-codes">4.2 Status Code Semantics</h3>
         <ul>
-          <li><code>200 OK</code> — safe replay of a request with a matching <code>Idempotency-Key</code> (no duplicate created).</li>
+          <li><code>200 OK</code> — safe replay of a request with a matching <code>Idempotency-Key</code> (no duplicate
+            created).</li>
           <li><code>201 Created</code> — new record persisted and replicated.</li>
-          <li><code>302 Found</code> — active link; use <code>302</code> (not <code>301</code>) so clicks stay countable and takedowns propagate.</li>
+          <li><code>302 Found</code> — active link; use <code>302</code> (not <code>301</code>) so clicks stay countable
+            and takedowns propagate.</li>
           <li><code>400 Bad Request</code> — malformed URL or disallowed scheme.</li>
           <li><code>404 Not Found</code> — code never existed.</li>
           <li><code>409 Conflict</code> — custom alias already taken.</li>
@@ -484,7 +589,8 @@ Location: https://short.ly/launch26</code></pre>
 
       <section id="labs">
         <h2>5. Interactive Labs</h2>
-        <p>Change the assumptions and watch the downstream numbers move. These models are intentionally simple; their job is to make trade-offs visible.</p>
+        <p>Change the assumptions and watch the downstream numbers move. These models are intentionally simple; their
+          job is to make trade-offs visible.</p>
 
         <div class="lab-card" id="capacity-lab">
           <div class="lab-header">
@@ -543,24 +649,28 @@ Location: https://short.ly/launch26</code></pre>
         <h2>6. Phase 0 Checkpoint (Self-Test)</h2>
 
         <div class="qa-item">
-          <strong>1. Scale Assumption:</strong> If new URLs grow from 100M/month to 1B/month, what happens to write QPS, read QPS, and 5-year logical storage?
+          <strong>1. Scale Assumption:</strong> If new URLs grow from 100M/month to 1B/month, what happens to write QPS,
+          read QPS, and 5-year logical storage?
           <details>
             <summary>Reveal answer</summary>
             <div class="qa-answer">
               Everything scales by 10×: write QPS goes from ~39 to ~386 (peak ~1,160), read QPS from ~3,860 to ~38,600
               (peak ~116,000), and logical storage from ~3 TB to ~30 TB (~90 TB replicated). This is the point where a
-              single database and a simple cache stop being viable, so partitioning and multi-tier caching become mandatory.
+              single database and a simple cache stop being viable, so partitioning and multi-tier caching become
+              mandatory.
             </div>
           </details>
         </div>
 
         <div class="qa-item">
-          <strong>2. Latency Target:</strong> A teammate proposes serving every redirect with a direct database query. Why can this not meet a p99 &lt; 10 ms target at 12,000 peak reads/s?
+          <strong>2. Latency Target:</strong> A teammate proposes serving every redirect with a direct database query.
+          Why can this not meet a p99 &lt; 10 ms target at 12,000 peak reads/s?
           <details>
             <summary>Reveal answer</summary>
             <div class="qa-answer">
               Little's Law says concurrency = QPS × latency, so 12,000 × 5 ms implies ~60 concurrent queries just for
-              average load, and a shared database's p99 tail is far above its average. Connection pools, lock contention,
+              average load, and a shared database's p99 tail is far above its average. Connection pools, lock
+              contention,
               and index/cache misses compound the tail. The 10 ms target is only achievable when the vast majority of
               reads hit edge/L1/L2 cache; the database is the rare miss path, not the default path.
             </div>
@@ -568,11 +678,13 @@ Location: https://short.ly/launch26</code></pre>
         </div>
 
         <div class="qa-item">
-          <strong>3. Availability Budget:</strong> Your SLA is 99.99%. How much downtime does that permit per month, and what does that imply about deploys?
+          <strong>3. Availability Budget:</strong> Your SLA is 99.99%. How much downtime does that permit per month, and
+          what does that imply about deploys?
           <details>
             <summary>Reveal answer</summary>
             <div class="qa-answer">
-              99.99% permits about <strong>4 minutes 23 seconds per month</strong> (≈52.6 minutes per year). A single bad
+              99.99% permits about <strong>4 minutes 23 seconds per month</strong> (≈52.6 minutes per year). A single
+              bad
               deploy or one slow regional failover can consume the entire budget, so you need canary rollouts, automated
               rollback, health-gated traffic shifts, and redundancy on the read path—not just more servers.
             </div>
@@ -580,13 +692,15 @@ Location: https://short.ly/launch26</code></pre>
         </div>
 
         <div class="qa-item">
-          <strong>4. Requirements Pushback:</strong> A stakeholder asks for "real-time click counts on the dashboard." What do you push back on, and what do you offer instead?
+          <strong>4. Requirements Pushback:</strong> A stakeholder asks for "real-time click counts on the dashboard."
+          What do you push back on, and what do you offer instead?
           <details>
             <summary>Reveal answer</summary>
             <div class="qa-answer">
               Counting clicks synchronously on the redirect path would add a write per read, destroy the 100:1 read
               advantage, and make analytics failures break redirects. Instead, emit a click event asynchronously to a
-              durable queue (Kafka), aggregate in a stream processor, and serve near-real-time counts from an OLAP store.
+              durable queue (Kafka), aggregate in a stream processor, and serve near-real-time counts from an OLAP
+              store.
               Also note that <code>301</code> caching silently drops clicks; use <code>302</code> with
               <code>Cache-Control: public, max-age=0, s-maxage=...</code> so the edge still sees every click.
             </div>
@@ -610,4 +724,5 @@ Location: https://short.ly/launch26</code></pre>
   <script src="../../assets/app.js"></script>
   <script src="../../assets/phase-0.js"></script>
 </body>
+
 </html>
