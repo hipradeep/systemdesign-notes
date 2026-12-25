@@ -139,23 +139,14 @@
         </aside>
 
         <p>
-          A URL shortener looks trivial—store a URL, return a code, redirect on lookup. The difficulty is almost
-          entirely
-          in the <em>shape</em> of the workload: reads outnumber writes by 100:1, a single hot link can absorb most of
-          the
-          traffic, and the read path must stay fast while the write path stays correct under retries.
-        </p>
-        <p>
-          Phase 0 produces the numbers and constraints that later phases consume. If these assumptions are wrong, the
-          architecture will be wrong in a way no amount of clever code can fix. Estimation is about orders of magnitude,
-          not precision—but the order of magnitude drives whether you need one database or twenty.
+          Reads outnumber writes by 100:1, a single hot link can absorb most traffic, and redirects must stay fast while
+          writes stay idempotent under retries. Phase 0 sets the traffic, storage, and latency constraints that later
+          phases build on; getting the order of magnitude right decides whether the design needs one database or twenty.
         </p>
       </section>
 
       <section id="functional">
         <h2>1. Functional Requirements</h2>
-        <p>The system must expose a small, stable contract. Everything else is optional and should be scoped explicitly.
-        </p>
 
         <h3 id="in-scope">1.1 In Scope vs. Non-Goals (v1)</h3>
         <div class="table-wrap">
@@ -211,14 +202,11 @@
         </ul>
 
         <h3 id="lifecycle">1.2 Link Lifecycle</h3>
-        <p>Every code moves through a small state machine. Modeling these states up front avoids awkward migrations
-          later.</p>
-        <div class="diagram"> POST /v1/urls TTL reached / DELETE
-          (none) ----------------> [active] -------------------> [expired]
-          | ^ |
-          abuse block | | unblock | purge job
-          v | v
-          [blocked] [deleted]</div>
+        <div class="diagram">
+          <img src="images/link-lifecycle.png"
+            alt="Link Lifecycle State Machine: (none) -> active -> expired -> deleted, with abuse block/unblock to blocked"
+            style="max-width: 100%; height: auto; display: block; margin: 0 auto; border-radius: 6px;" />
+        </div>
         <ul>
           <li><strong>active:</strong> Redirects normally with <code>302</code>.</li>
           <li><strong>expired:</strong> Returns <code>410 Gone</code> (tells crawlers to drop it) instead of
@@ -231,17 +219,17 @@
 
         <div class="callout callout-warn">
           <strong class="callout-title">Custom Alias = Global Namespace Problem</strong>
-          A custom alias is not just a string field—it competes with generated codes in the same namespace.
-          Reserve prefixes (<code>api</code>, <code>admin</code>, <code>static</code>), enforce a length/charset policy,
-          and decide whether deleted aliases can ever be re-registered (usually: no, to avoid link hijacking).
+          Custom aliases share the same namespace as generated codes. Reserve prefixes (<code>api</code>,
+          <code>admin</code>, <code>static</code>), enforce a length/charset policy, and decide whether deleted aliases
+          can ever be re-registered (usually no, to prevent link hijacking).
         </div>
       </section>
 
       <section id="nfr">
         <h2>2. Non-Functional Requirements &amp; SLOs</h2>
         <p>
-          Redirects are the product. If they fail, every link ever shared breaks at once, so the read path gets the
-          strictest targets and the most redundancy.
+          Any outage on the redirect path breaks every shared link at once, so reads get the strictest targets and the
+          most redundancy.
         </p>
 
         <div class="table-wrap">
@@ -277,7 +265,7 @@
               <tr>
                 <td><strong>Uniqueness</strong></td>
                 <td>No two live records share a code</td>
-                <td>Collisions redirect users to the wrong destination—a correctness and security bug.</td>
+                <td>Collisions redirect users to the wrong destination (a correctness and security bug).</td>
               </tr>
               <tr>
                 <td><strong>Consistency</strong></td>
@@ -292,6 +280,11 @@
             </tbody>
           </table>
         </div>
+        <p>
+          <strong>SLO (Service Level Objective):</strong> The internal reliability target for a metric (for example,
+          99.99% redirect availability or p99 &lt; 10 ms), used to track the error budget and catch issues before
+          breaching an external SLA.
+        </p>
 
         <h3 id="availability">2.1 Availability Math (The Cost of Nines)</h3>
         <p>Each additional nine roughly multiplies cost and operational complexity. Put the target in minutes so
@@ -340,8 +333,12 @@
           </table>
         </div>
         <p>
-          The error budget is what lets you ship. At 99.99%, a 52-minute annual budget is consumed by roughly one bad
-          deploy or one regional failover event—so deploy safety (canaries, rollback) matters as much as infrastructure.
+          <strong>SLA (Service Level Agreement):</strong> The external uptime contract with users or customers, usually
+          looser than the internal SLO to leave a safety buffer before penalties apply.
+        </p>
+        <p>
+          At 99.99%, a single bad deploy or regional failover can burn the 52-minute annual budget, so canary rollouts
+          and automated rollbacks matter as much as hardware redundancy.
         </p>
 
         <h3 id="latency">2.2 Read Path Latency Budget (p99 &lt; 10 ms)</h3>
@@ -388,12 +385,16 @@
             </tbody>
           </table>
         </div>
+        <p>
+          <strong>What p99 means:</strong> 99% of requests complete faster than the target (for example, under 10 ms),
+          while the slowest 1% (tail latency) may take longer. Using p99 instead of average latency prevents slow cache
+          misses or GC pauses from hiding behind a fast mean.
+        </p>
         <div class="callout callout-danger">
           <strong class="callout-title">A Database-Backed Redirect Cannot Meet p99 &lt; 10 ms at Scale</strong>
-          At ~11,600 peak reads/s and 5 ms per DB query, Little's Law implies ~58 concurrent queries—and p99 tail
-          latency
-          on a shared database is far worse than the average. The 10 ms target is only achievable with edge/L1/L2 cache
-          hits; the database is the miss path, not the default path.
+          At ~11,600 peak reads/s and 5 ms per DB query, Little's Law implies ~58 concurrent queries, and p99 tail
+          latency on a shared database is much worse than the average. Meeting 10 ms requires serving hits from
+          edge/L1/L2 caches and keeping the database on the miss path.
         </div>
       </section>
 
@@ -434,9 +435,9 @@ Avg egress        = 3,860 × 500 B               ≈ 1.93 MB/s ≈ 15.4 Mbps
 Peak egress       = 11,600 × 500 B              ≈ 5.8 MB/s  ≈ 46 Mbps
 Write ingress     = 38.6 × 1 KB                 ≈ 39 KB/s (negligible)</code></pre>
         <p>
-          Storage is modest—single-digit terabytes of logical data—so the challenge is not volume but <em>access
-            pattern</em>: random reads, hot-key skew, and low-latency lookup. Bandwidth is dominated by redirect egress,
-          which is why edge caching pays for itself.
+          Storage is only a few terabytes of logical data, so the main challenge is the <em>access pattern</em>: random
+          reads, hot-key skew, and low-latency lookup. Redirect egress dominates bandwidth, which makes edge caching
+          cost-effective.
         </p>
 
         <h3 id="cache">3.3 Cache Working Set &amp; Concurrency</h3>
@@ -448,10 +449,8 @@ Working-set RAM        ≈ 17 GB – 50 GB
 Little's Law: concurrent in-flight = QPS × latency
 Peak reads             = 11,600 × 0.010 s        ≈ 116 concurrent</code></pre>
         <p>
-          Sizing cache RAM to the <em>distinct</em> daily working set (not total reads) is the key insight.
-          Zipf-distributed
-          traffic means a small fraction of links serves most requests; the labs in Phase 4 turn this into a hit-rate
-          model.
+          Cache RAM scales with the <em>distinct</em> daily working set rather than total reads. Under Zipf traffic, a
+          small fraction of links serves most requests (modeled in Phase 4).
         </p>
 
         <h3 id="keyspace">3.4 Key-Space Sizing</h3>
@@ -488,10 +487,9 @@ Peak reads             = 11,600 × 0.010 s        ≈ 116 concurrent</code></pre
           </table>
         </div>
         <p>
-          With 6 billion codes needed over five years, 6-character codes consume over 10% of the namespace—high enough
-          that the birthday-bound collision probability becomes operationally relevant. Seven characters drops
-          utilization
-          below 0.2% and is the safer default. Phase 2 covers the generation strategies that exploit this space.
+          With 6 billion codes needed over five years, 6-character codes use over 10% of the namespace, where
+          birthday-bound collision probability becomes relevant. Seven characters keeps utilization below 0.2% (covered
+          further in Phase 2).
         </p>
       </section>
 
@@ -569,17 +567,17 @@ Location: https://short.ly/launch26</code></pre>
 
         <h3 id="status-codes">4.2 Status Code Semantics</h3>
         <ul>
-          <li><code>200 OK</code> — safe replay of a request with a matching <code>Idempotency-Key</code> (no duplicate
+          <li><code>200 OK</code>: Safe replay of a request with a matching <code>Idempotency-Key</code> (no duplicate
             created).</li>
-          <li><code>201 Created</code> — new record persisted and replicated.</li>
-          <li><code>302 Found</code> — active link; use <code>302</code> (not <code>301</code>) so clicks stay countable
+          <li><code>201 Created</code>: New record persisted and replicated.</li>
+          <li><code>302 Found</code>: Active link; use <code>302</code> (not <code>301</code>) so clicks stay countable
             and takedowns propagate.</li>
-          <li><code>400 Bad Request</code> — malformed URL or disallowed scheme.</li>
-          <li><code>404 Not Found</code> — code never existed.</li>
-          <li><code>409 Conflict</code> — custom alias already taken.</li>
-          <li><code>410 Gone</code> — link expired or intentionally revoked; tells crawlers to drop it.</li>
-          <li><code>422 Unprocessable Entity</code> — self-loop or blocked destination domain.</li>
-          <li><code>429 Too Many Requests</code> — rate limit; include <code>Retry-After</code>.</li>
+          <li><code>400 Bad Request</code>: Malformed URL or disallowed scheme.</li>
+          <li><code>404 Not Found</code>: Code never existed.</li>
+          <li><code>409 Conflict</code>: Custom alias already taken.</li>
+          <li><code>410 Gone</code>: Link expired or intentionally revoked; tells crawlers to drop it.</li>
+          <li><code>422 Unprocessable Entity</code>: Self-loop or blocked destination domain.</li>
+          <li><code>429 Too Many Requests</code>: Rate limit; include <code>Retry-After</code>.</li>
         </ul>
         <p>
           Detailed redirect caching, <code>HEAD</code> handling, and <code>301</code> vs <code>302</code> trade-offs are
@@ -684,9 +682,8 @@ Location: https://short.ly/launch26</code></pre>
             <summary>Reveal answer</summary>
             <div class="qa-answer">
               99.99% permits about <strong>4 minutes 23 seconds per month</strong> (≈52.6 minutes per year). A single
-              bad
-              deploy or one slow regional failover can consume the entire budget, so you need canary rollouts, automated
-              rollback, health-gated traffic shifts, and redundancy on the read path—not just more servers.
+              bad deploy or slow regional failover can consume the entire budget, so canary rollouts, automated
+              rollback, health-gated traffic shifts, and read-path redundancy are required.
             </div>
           </details>
         </div>
