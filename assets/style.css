@@ -809,3 +809,202 @@ table.data-table tr:nth-child(even) td {
 .layout.sidebar-hidden .sidebar {
   display: none;
 }
+
+/* ==========================================================================
+   Monospace / Utility UI Style (Dashboard)
+   ========================================================================== */
+body.utility-dashboard {
+  --bg: #fafafa;
+  --bg-subtle: #ffffff;
+  --bg-muted: #f4f4f5;
+  --text: #09090b;
+  --text-muted: #3f3f46;
+  --text-faint: #71717a;
+  --border: #e4e4e7;
+  --border-strong: #a1a1aa;
+  --accent: #09090b;
+  --accent-soft: #f4f4f5;
+  --accent-border: #d4d4d8;
+  --shadow: none;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+[data-theme="dark"] body.utility-dashboard {
+  --bg: #09090b;
+  --bg-subtle: #111113;
+  --bg-muted: #18181b;
+  --text: #fafafa;
+  --text-muted: #d4d4d8;
+  --text-faint: #71717a;
+  --border: #27272a;
+  --border-strong: #52525b;
+  --accent: #fafafa;
+  --accent-soft: #18181b;
+  --accent-border: #3f3f46;
+  --shadow: none;
+}
+
+body.utility-dashboard .topbar {
+  backdrop-filter: none;
+  border-bottom: 1px solid var(--border-strong);
+}
+
+body.utility-dashboard .progress-bar {
+  height: 2px;
+  background: var(--text);
+}
+
+body.utility-dashboard .badge,
+body.utility-dashboard .btn,
+body.utility-dashboard .toc-search,
+body.utility-dashboard .sidebar-box,
+body.utility-dashboard .infobox,
+body.utility-dashboard .phase-card,
+body.utility-dashboard .phase-nav a,
+body.utility-dashboard .callout,
+body.utility-dashboard .pager a {
+  border-radius: 2px;
+  box-shadow: none;
+}
+
+body.utility-dashboard .badge {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border-color: var(--border-strong);
+  background: var(--bg-muted);
+  color: var(--text);
+}
+
+body.utility-dashboard .btn {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border-color: var(--border-strong);
+}
+
+body.utility-dashboard .wiki-header {
+  border-bottom: 1px solid var(--border-strong);
+  padding-bottom: 18px;
+}
+
+body.utility-dashboard .wiki-header h1 {
+  font-family: var(--font-mono);
+  letter-spacing: -0.03em;
+  font-weight: 700;
+}
+
+body.utility-dashboard .article h2 {
+  font-family: var(--font-mono);
+  font-size: 1.15rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border-bottom: 1px solid var(--border-strong);
+  padding-bottom: 6px;
+}
+
+body.utility-dashboard .article h3 {
+  font-family: var(--font-mono);
+  font-size: 0.98rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+body.utility-dashboard .sidebar-title {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+
+body.utility-dashboard .toc-search {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  border-color: var(--border-strong);
+}
+
+body.utility-dashboard .phase-nav a {
+  border: 1px solid transparent;
+  padding: 5px 8px;
+}
+
+body.utility-dashboard .phase-nav a:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-muted);
+}
+
+body.utility-dashboard .phase-nav a.current {
+  background: var(--bg-muted);
+  color: var(--text);
+  border-color: var(--border-strong);
+  border-left: 3px solid var(--text);
+  font-weight: 700;
+}
+
+body.utility-dashboard .pnum {
+  font-size: 11px;
+  color: var(--text-faint);
+}
+
+body.utility-dashboard .infobox {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-strong);
+}
+
+body.utility-dashboard .infobox-header {
+  background: var(--bg-muted);
+  border-bottom: 1px solid var(--border-strong);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 11.5px;
+}
+
+body.utility-dashboard .phase-card {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-strong);
+  transition: border-color 0.12s ease, background-color 0.12s ease;
+}
+
+body.utility-dashboard .phase-card:hover {
+  transform: none;
+  border-color: var(--text);
+  background: var(--bg-muted);
+}
+
+body.utility-dashboard .phase-card .phase-num {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-faint);
+}
+
+body.utility-dashboard .phase-card .phase-name {
+  font-size: 0.98rem;
+  font-weight: 700;
+}
+
+body.utility-dashboard .article a {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+body.utility-dashboard .phase-card,
+body.utility-dashboard .phase-nav a,
+body.utility-dashboard .toc a,
+body.utility-dashboard .pager a {
+  text-decoration: none;
+}
+
+body.utility-dashboard .callout {
+  border-radius: 2px;
+  border-width: 1px;
+  border-left-width: 3px;
+}
+
+body.utility-dashboard .pager a:hover {
+  border-color: var(--text);
+  background: var(--bg-muted);
+}
