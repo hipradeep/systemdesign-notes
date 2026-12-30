@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Requirements, SLOs &amp; Tail Latency — System Design Notes</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+</head>
+<body class="utility-dashboard">
+  <header class="topbar">
+    <div class="progress-bar" id="progressBar"></div>
+    <div class="topbar-inner">
+      <div class="breadcrumbs">
+        <a href="../index.html"><strong>System Design Notes</strong></a>
+        <span>/</span>
+        <span>Foundations</span>
+        <span>/</span>
+        <strong>Requirements, SLOs &amp; Tail Latency</strong>
+      </div>
+      <div class="topbar-actions">
+        <a class="btn" href="../index.html">Home</a>
+        <button class="btn" id="themeToggle" type="button">Dark mode</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="sidebar-box">
+        <p class="sidebar-title">Contents</p>
+        <ul class="toc" id="tocList">
+          <li><a href="#reqs">1. Functional vs. Non-Functional</a></li>
+          <li><a href="#sli-slo-sla">2. SLI, SLO, SLA &amp; Error Budget</a></li>
+          <li><a href="#percentiles">3. Tail Latency (p50, p95, p99)</a></li>
+        </ul>
+      </div>
+    </aside>
+
+    <main class="article">
+      <div class="wiki-header">
+        <span class="badge">Foundations</span>
+        <h1>Requirements, SLOs &amp; Tail Latency</h1>
+        <p class="lead">Defining what a system does, how reliable it must be, and how latency is measured at scale.</p>
+      </div>
+
+      <section id="reqs">
+        <h2>1. Functional vs. Non-Functional Requirements</h2>
+        <ul>
+          <li><strong>Functional requirements:</strong> Concrete features and APIs the system must support (e.g., shorten a URL, redirect, expire links).</li>
+          <li><strong>Non-functional requirements:</strong> Quality constraints that drive architecture: availability, latency, throughput (QPS), durability, consistency, and security.</li>
+        </ul>
+      </section>
+
+      <section id="sli-slo-sla">
+        <h2>2. SLI, SLO, SLA &amp; Error Budget</h2>
+        <ul>
+          <li><strong>SLI (Service Level Indicator):</strong> The measured metric, such as redirect success rate or p99 latency.</li>
+          <li><strong>SLO (Service Level Objective):</strong> The internal reliability target for an SLI (for example, 99.99% availability or p99 &lt; 10 ms).</li>
+          <li><strong>SLA (Service Level Agreement):</strong> The external uptime contract with users or customers, usually looser than the internal SLO to leave a safety buffer before penalties apply.</li>
+          <li><strong>Error budget:</strong> Allowed downtime before breaching the SLO (at <code>99.99%</code>, ~4m 23s/month or ~52m 34s/year).</li>
+        </ul>
+      </section>
+
+      <section id="percentiles">
+        <h2>3. Tail Latency (p50, p95, p99)</h2>
+        <ul>
+          <li><strong>p50 (median):</strong> Half of all requests finish faster than this value.</li>
+          <li><strong>p95 / p99:</strong> 95% or 99% of requests finish faster than this target, while the slowest 5% or 1% (tail latency) take longer.</li>
+          <li><strong>Why averages mislead:</strong> A fast mean hides slow cache misses, GC pauses, and lock contention affecting your busiest users.</li>
+        </ul>
+      </section>
+
+      <nav class="pager" aria-label="Navigation">
+        <a href="stateful-vs-stateless.html">
+          <span class="pager-label">&larr; Previous</span>
+          <span class="pager-title">Stateful vs. Stateless Services</span>
+        </a>
+        <a class="next" href="fundamental-tradeoffs.html">
+          <span class="pager-label">Next &rarr;</span>
+          <span class="pager-title">Fundamental Trade-Offs</span>
+        </a>
+      </nav>
+    </main>
+  </div>
+  <script src="../assets/app.js"></script>
+</body>
+</html>

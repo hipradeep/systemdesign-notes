@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Stateful vs. Stateless Services — System Design Notes</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+</head>
+<body class="utility-dashboard">
+  <header class="topbar">
+    <div class="progress-bar" id="progressBar"></div>
+    <div class="topbar-inner">
+      <div class="breadcrumbs">
+        <a href="../index.html"><strong>System Design Notes</strong></a>
+        <span>/</span>
+        <span>Foundations</span>
+        <span>/</span>
+        <strong>Stateful vs. Stateless Services</strong>
+      </div>
+      <div class="topbar-actions">
+        <a class="btn" href="../index.html">Home</a>
+        <button class="btn" id="themeToggle" type="button">Dark mode</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="sidebar-box">
+        <p class="sidebar-title">Contents</p>
+        <ul class="toc" id="tocList">
+          <li><a href="#comparison">1. Comparison</a></li>
+          <li><a href="#why">2. Why Stateless App Tiers Matter</a></li>
+        </ul>
+      </div>
+    </aside>
+
+    <main class="article">
+      <div class="wiki-header">
+        <span class="badge">Foundations</span>
+        <h1>Stateful vs. Stateless Services</h1>
+        <p class="lead">Where user session and application state live determines how easily you can scale horizontally.</p>
+      </div>
+
+      <section id="comparison">
+        <h2>1. Comparison</h2>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Property</th>
+                <th>Stateless Service</th>
+                <th>Stateful Service</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>State location</strong></td>
+                <td>Externalized to Redis, database, or signed tokens (JWT)</td>
+                <td>Stored in local server memory or local disk</td>
+              </tr>
+              <tr>
+                <td><strong>Load balancing</strong></td>
+                <td>Any server can handle any request</td>
+                <td>Requires sticky sessions or consistent routing</td>
+              </tr>
+              <tr>
+                <td><strong>Scaling &amp; deploys</strong></td>
+                <td>Add or replace instances freely behind an LB</td>
+                <td>Draining or losing a node risks lost state</td>
+              </tr>
+              <tr>
+                <td><strong>Examples</strong></td>
+                <td>REST API workers, URL redirectors, auth gateways</td>
+                <td>Databases, Redis nodes, WebSocket hubs, Kafka brokers</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="why">
+        <h2>2. Why Stateless App Tiers Matter</h2>
+        <ul>
+          <li><strong>Horizontal autoscaling:</strong> Traffic spikes are absorbed by spinning up identical app containers without data migration.</li>
+          <li><strong>Zero-downtime deploys:</strong> Rolling restarts can drain and replace instances one by one without breaking active user sessions.</li>
+          <li><strong>Isolating state:</strong> Push durable state down to specialized stores (Postgres, Redis, S3) built for replication and failover.</li>
+        </ul>
+      </section>
+
+      <nav class="pager" aria-label="Navigation">
+        <a href="monolithic-vs-microservices.html">
+          <span class="pager-label">&larr; Previous</span>
+          <span class="pager-title">Monolithic vs. Microservices</span>
+        </a>
+        <a class="next" href="requirements-and-slos.html">
+          <span class="pager-label">Next &rarr;</span>
+          <span class="pager-title">Requirements, SLOs &amp; Tail Latency</span>
+        </a>
+      </nav>
+    </main>
+  </div>
+  <script src="../assets/app.js"></script>
+</body>
+</html>

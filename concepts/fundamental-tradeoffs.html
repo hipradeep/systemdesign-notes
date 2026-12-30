@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fundamental Trade-Offs — System Design Notes</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+</head>
+<body class="utility-dashboard">
+  <header class="topbar">
+    <div class="progress-bar" id="progressBar"></div>
+    <div class="topbar-inner">
+      <div class="breadcrumbs">
+        <a href="../index.html"><strong>System Design Notes</strong></a>
+        <span>/</span>
+        <span>Foundations</span>
+        <span>/</span>
+        <strong>Fundamental Trade-Offs</strong>
+      </div>
+      <div class="topbar-actions">
+        <a class="btn" href="../index.html">Home</a>
+        <button class="btn" id="themeToggle" type="button">Dark mode</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="sidebar-box">
+        <p class="sidebar-title">Contents</p>
+        <ul class="toc" id="tocList">
+          <li><a href="#scaling">1. Vertical vs. Horizontal Scaling</a></li>
+          <li><a href="#sync-async">2. Sync vs. Async Execution</a></li>
+          <li><a href="#cap">3. CAP &amp; PACELC</a></li>
+        </ul>
+      </div>
+    </aside>
+
+    <main class="article">
+      <div class="wiki-header">
+        <span class="badge">Foundations</span>
+        <h1>Fundamental Trade-Offs</h1>
+        <p class="lead">Core architectural choices you revisit in every system design.</p>
+      </div>
+
+      <section id="scaling">
+        <h2>1. Vertical vs. Horizontal Scaling</h2>
+        <ul>
+          <li><strong>Vertical scaling (scale up):</strong> Bigger CPU, RAM, or NVMe on one machine. Simple with zero distributed coordination, but hits hardware ceilings and leaves a single point of failure.</li>
+          <li><strong>Horizontal scaling (scale out):</strong> More commodity nodes behind a load balancer or shard key. Scales far higher and survives node loss, but adds network hops, partitioning, and replication complexity.</li>
+        </ul>
+      </section>
+
+      <section id="sync-async">
+        <h2>2. Sync vs. Async Execution</h2>
+        <ul>
+          <li><strong>Synchronous (critical path):</strong> Caller waits for the result (e.g., auth check, payment capture, redirect lookup). Keep this path short and fast.</li>
+          <li><strong>Asynchronous (background):</strong> Push work to a queue/log (e.g., analytics, emails, thumbnail generation) so traffic spikes do not stall user-facing latency.</li>
+        </ul>
+      </section>
+
+      <section id="cap">
+        <h2>3. CAP &amp; PACELC</h2>
+        <ul>
+          <li><strong>CAP theorem:</strong> During a network partition (P), a distributed store must choose between <strong>Consistency (C)</strong> (rejecting stale reads/writes) and <strong>Availability (A)</strong> (serving potentially stale responses).</li>
+          <li><strong>PACELC extension:</strong> Even when there is no partition (Else), systems still trade off <strong>Latency (L)</strong> vs. <strong>Consistency (C)</strong> (sync replication is slower than async replication).</li>
+        </ul>
+      </section>
+
+      <nav class="pager" aria-label="Navigation">
+        <a href="requirements-and-slos.html">
+          <span class="pager-label">&larr; Previous</span>
+          <span class="pager-title">Requirements, SLOs &amp; Tail Latency</span>
+        </a>
+        <a class="next" href="latency-numbers.html">
+          <span class="pager-label">Next &rarr;</span>
+          <span class="pager-title">Latency Numbers</span>
+        </a>
+      </nav>
+    </main>
+  </div>
+  <script src="../assets/app.js"></script>
+</body>
+</html>
