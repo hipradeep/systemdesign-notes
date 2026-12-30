@@ -27,6 +27,19 @@
   <div class="layout">
     <aside class="sidebar">
       <div class="sidebar-box">
+        <p class="sidebar-title">Contents</p>
+        <input class="toc-search" id="tocSearch" type="search" placeholder="Filter sections..." aria-label="Filter sections" />
+        <ul class="toc" id="tocList">
+          <li><a href="#pillars">Overview Table</a></li>
+          <li><a href="#scalability">1. Scalability</a></li>
+          <li><a href="#caching">2. Caching</a></li>
+          <li><a href="#storage">3. Storage &amp; Databases</a></li>
+          <li><a href="#messaging">4. Messaging &amp; Async</a></li>
+          <li><a href="#consistency">5. Consistency &amp; Correctness</a></li>
+          <li><a href="#reliability">6. Reliability</a></li>
+          <li><a href="#observability">7. Observability</a></li>
+          <li><a href="#security">8. Security</a></li>
+        </ul>
         <nav class="phase-nav" aria-label="Concepts">
           <p class="sidebar-title">Concepts</p>
           <a href="what-is-system-design.html"><span>What Is System Design?</span><span class="pnum">01</span></a>
@@ -109,6 +122,54 @@
             </tbody>
           </table>
         </div>
+      </section>
+
+      <section id="scalability">
+        <h2>1. Scalability</h2>
+        <p>Grow capacity as traffic and data volume increase by keeping services stateless, partitioning data by shard key, and balancing load evenly.</p>
+        <p><a href="scalability.html">Open independent page: Scalability &rarr;</a></p>
+      </section>
+
+      <section id="caching">
+        <h2>2. Caching</h2>
+        <p>Avoid repeated expensive reads or computations using edge CDNs, L1 in-process memory, and L2 distributed caches like Redis.</p>
+        <p><a href="caching.html">Open independent page: Caching &rarr;</a></p>
+      </section>
+
+      <section id="storage">
+        <h2>3. Storage &amp; Databases</h2>
+        <p>Match the storage engine (relational, wide-column, key-value, object store) and replication topology to your read/write access patterns.</p>
+        <p><a href="storage-and-databases.html">Open independent page: Storage &amp; Databases &rarr;</a></p>
+      </section>
+
+      <section id="messaging">
+        <h2>4. Messaging &amp; Async</h2>
+        <p>Move non-critical work off the request path with queues and event logs so spikes do not stall user-facing latency.</p>
+        <p><a href="messaging-and-async.html">Open independent page: Messaging &amp; Async &rarr;</a></p>
+      </section>
+
+      <section id="consistency">
+        <h2>5. Consistency &amp; Correctness</h2>
+        <p>Define what guarantees clients observe after writes (strong vs. eventual consistency, quorum reads, and idempotent retries).</p>
+        <p><a href="consistency-and-correctness.html">Open independent page: Consistency &amp; Correctness &rarr;</a></p>
+      </section>
+
+      <section id="reliability">
+        <h2>6. Reliability</h2>
+        <p>Keep the system functioning when dependencies slow down or fail using timeouts, jittered retries, circuit breakers, and fallbacks.</p>
+        <p><a href="reliability.html">Open independent page: Reliability &rarr;</a></p>
+      </section>
+
+      <section id="observability">
+        <h2>7. Observability</h2>
+        <p>Measure system health with tail latency (p95/p99), error rates, structured logs, and distributed traces tied to SLO alerts.</p>
+        <p><a href="observability.html">Open independent page: Observability &rarr;</a></p>
+      </section>
+
+      <section id="security">
+        <h2>8. Security</h2>
+        <p>Protect users and infrastructure with input validation, authentication, rate limiting, SSRF/XSS defenses, and least-privilege access.</p>
+        <p><a href="security.html">Open independent page: Security &rarr;</a></p>
       </section>
 
       <nav class="pager" aria-label="Concept navigation">

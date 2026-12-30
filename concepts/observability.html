@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Observability — System Design Notes</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+</head>
+<body class="utility-dashboard">
+  <header class="topbar">
+    <div class="progress-bar" id="progressBar"></div>
+    <div class="topbar-inner">
+      <div class="breadcrumbs">
+        <a href="../index.html"><strong>System Design Notes</strong></a>
+        <span>/</span>
+        <a href="core-pillars.html">Core Pillars</a>
+        <span>/</span>
+        <strong>Observability</strong>
+      </div>
+      <div class="topbar-actions">
+        <a class="btn" href="../index.html">Home</a>
+        <button class="btn" id="themeToggle" type="button">Dark mode</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="sidebar-box">
+        <nav class="phase-nav" aria-label="Core Pillars">
+          <p class="sidebar-title">Core Pillars</p>
+          <a href="core-pillars.html"><span>All Pillars</span><span class="pnum">00</span></a>
+          <a href="scalability.html"><span>Scalability</span><span class="pnum">01</span></a>
+          <a href="caching.html"><span>Caching</span><span class="pnum">02</span></a>
+          <a href="storage-and-databases.html"><span>Storage &amp; Databases</span><span class="pnum">03</span></a>
+          <a href="messaging-and-async.html"><span>Messaging &amp; Async</span><span class="pnum">04</span></a>
+          <a href="consistency-and-correctness.html"><span>Consistency</span><span class="pnum">05</span></a>
+          <a href="reliability.html"><span>Reliability</span><span class="pnum">06</span></a>
+          <a class="current" href="observability.html"><span>Observability</span><span class="pnum">07</span></a>
+          <a href="security.html"><span>Security</span><span class="pnum">08</span></a>
+        </nav>
+      </div>
+    </aside>
+
+    <main class="article">
+      <div class="wiki-header">
+        <span class="badge">Core Pillars · 07</span>
+        <h1>Observability</h1>
+        <p class="lead">Metrics, logs, and traces that expose tail latency and user-facing failures quickly.</p>
+      </div>
+
+      <section id="concepts">
+        <h2>Key Concepts</h2>
+        <ul>
+          <li><strong>RED metrics (services):</strong> Rate (requests/sec), Errors (failed requests), and Duration (p50/p95/p99 latency).</li>
+          <li><strong>USE metrics (resources):</strong> Utilization, Saturation (queue depth), and Errors for CPU, memory, disk, and network.</li>
+          <li><strong>Structured logs:</strong> JSON logs with request/trace IDs so errors can be filtered and correlated fast.</li>
+          <li><strong>Distributed tracing:</strong> Propagate a trace ID across services (OpenTelemetry) to pinpoint which hop added latency.</li>
+          <li><strong>SLO alerting:</strong> Page on symptom burn rate (5xx rate, p99 breach) rather than noisy infrastructure spikes.</li>
+        </ul>
+      </section>
+
+      <section id="failures">
+        <h2>Common Failure Modes</h2>
+        <ul>
+          <li><strong>Tracking averages instead of p99:</strong> Mean latency looks healthy while 1% of users time out.</li>
+          <li><strong>Alerting on causes, not impact:</strong> Paging on 80% CPU when latency and error SLOs are unaffected.</li>
+        </ul>
+      </section>
+
+      <nav class="pager" aria-label="Pillar navigation">
+        <a href="reliability.html">
+          <span class="pager-label">&larr; Previous</span>
+          <span class="pager-title">Reliability</span>
+        </a>
+        <a class="next" href="security.html">
+          <span class="pager-label">Next &rarr;</span>
+          <span class="pager-title">Security</span>
+        </a>
+      </nav>
+    </main>
+  </div>
+  <script src="../assets/app.js"></script>
+</body>
+</html>

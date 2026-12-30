@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Reliability — System Design Notes</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+</head>
+<body class="utility-dashboard">
+  <header class="topbar">
+    <div class="progress-bar" id="progressBar"></div>
+    <div class="topbar-inner">
+      <div class="breadcrumbs">
+        <a href="../index.html"><strong>System Design Notes</strong></a>
+        <span>/</span>
+        <a href="core-pillars.html">Core Pillars</a>
+        <span>/</span>
+        <strong>Reliability</strong>
+      </div>
+      <div class="topbar-actions">
+        <a class="btn" href="../index.html">Home</a>
+        <button class="btn" id="themeToggle" type="button">Dark mode</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="sidebar-box">
+        <nav class="phase-nav" aria-label="Core Pillars">
+          <p class="sidebar-title">Core Pillars</p>
+          <a href="core-pillars.html"><span>All Pillars</span><span class="pnum">00</span></a>
+          <a href="scalability.html"><span>Scalability</span><span class="pnum">01</span></a>
+          <a href="caching.html"><span>Caching</span><span class="pnum">02</span></a>
+          <a href="storage-and-databases.html"><span>Storage &amp; Databases</span><span class="pnum">03</span></a>
+          <a href="messaging-and-async.html"><span>Messaging &amp; Async</span><span class="pnum">04</span></a>
+          <a href="consistency-and-correctness.html"><span>Consistency</span><span class="pnum">05</span></a>
+          <a class="current" href="reliability.html"><span>Reliability</span><span class="pnum">06</span></a>
+          <a href="observability.html"><span>Observability</span><span class="pnum">07</span></a>
+          <a href="security.html"><span>Security</span><span class="pnum">08</span></a>
+        </nav>
+      </div>
+    </aside>
+
+    <main class="article">
+      <div class="wiki-header">
+        <span class="badge">Core Pillars · 06</span>
+        <h1>Reliability</h1>
+        <p class="lead">Containing partial failures so slow or broken dependencies do not take down the whole system.</p>
+      </div>
+
+      <section id="concepts">
+        <h2>Key Concepts</h2>
+        <ul>
+          <li><strong>Timeouts:</strong> Set explicit connect and read timeouts on every outbound call so hanging sockets do not exhaust worker threads.</li>
+          <li><strong>Retries + exponential backoff + jitter:</strong> Wait longer between retries with randomness so recovering services are not hit by synchronized waves.</li>
+          <li><strong>Circuit breakers:</strong> Trip open when error rates spike and fail fast until the downstream dependency recovers.</li>
+          <li><strong>Bulkheads:</strong> Isolate thread/connection pools per dependency so one slow service does not starve unrelated endpoints.</li>
+          <li><strong>Graceful degradation:</strong> Serve cached or partial responses when non-critical features (recommendations, analytics) fail.</li>
+        </ul>
+      </section>
+
+      <section id="failures">
+        <h2>Common Failure Modes</h2>
+        <ul>
+          <li><strong>Retry storms:</strong> Clients retry immediately without backoff, multiplying load on an already struggling server.</li>
+          <li><strong>Cascading failure:</strong> One slow downstream service exhausts upstream connection pools and takes down the gateway.</li>
+        </ul>
+      </section>
+
+      <nav class="pager" aria-label="Pillar navigation">
+        <a href="consistency-and-correctness.html">
+          <span class="pager-label">&larr; Previous</span>
+          <span class="pager-title">Consistency &amp; Correctness</span>
+        </a>
+        <a class="next" href="observability.html">
+          <span class="pager-label">Next &rarr;</span>
+          <span class="pager-title">Observability</span>
+        </a>
+      </nav>
+    </main>
+  </div>
+  <script src="../assets/app.js"></script>
+</body>
+</html>

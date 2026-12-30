@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Security — System Design Notes</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+</head>
+<body class="utility-dashboard">
+  <header class="topbar">
+    <div class="progress-bar" id="progressBar"></div>
+    <div class="topbar-inner">
+      <div class="breadcrumbs">
+        <a href="../index.html"><strong>System Design Notes</strong></a>
+        <span>/</span>
+        <a href="core-pillars.html">Core Pillars</a>
+        <span>/</span>
+        <strong>Security</strong>
+      </div>
+      <div class="topbar-actions">
+        <a class="btn" href="../index.html">Home</a>
+        <button class="btn" id="themeToggle" type="button">Dark mode</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="sidebar-box">
+        <nav class="phase-nav" aria-label="Core Pillars">
+          <p class="sidebar-title">Core Pillars</p>
+          <a href="core-pillars.html"><span>All Pillars</span><span class="pnum">00</span></a>
+          <a href="scalability.html"><span>Scalability</span><span class="pnum">01</span></a>
+          <a href="caching.html"><span>Caching</span><span class="pnum">02</span></a>
+          <a href="storage-and-databases.html"><span>Storage &amp; Databases</span><span class="pnum">03</span></a>
+          <a href="messaging-and-async.html"><span>Messaging &amp; Async</span><span class="pnum">04</span></a>
+          <a href="consistency-and-correctness.html"><span>Consistency</span><span class="pnum">05</span></a>
+          <a href="reliability.html"><span>Reliability</span><span class="pnum">06</span></a>
+          <a href="observability.html"><span>Observability</span><span class="pnum">07</span></a>
+          <a class="current" href="security.html"><span>Security</span><span class="pnum">08</span></a>
+        </nav>
+      </div>
+    </aside>
+
+    <main class="article">
+      <div class="wiki-header">
+        <span class="badge">Core Pillars · 08</span>
+        <h1>Security</h1>
+        <p class="lead">Protecting user data, internal networks, and availability against abuse and injection.</p>
+      </div>
+
+      <section id="concepts">
+        <h2>Key Concepts</h2>
+        <ul>
+          <li><strong>Input validation:</strong> Reject unexpected schemes (<code>javascript:</code>, <code>file:</code>), enforce size limits, and sanitize outputs.</li>
+          <li><strong>AuthN &amp; AuthZ:</strong> Verify identity (JWT, OAuth2, API keys) and enforce per-resource ownership checks on every endpoint.</li>
+          <li><strong>Rate limiting:</strong> Throttle abusive IPs/keys at the edge or API gateway (token bucket / sliding window).</li>
+          <li><strong>SSRF &amp; egress controls:</strong> Block server-side fetchers from reaching internal metadata IPs (<code>169.254.169.254</code>) or private subnets.</li>
+          <li><strong>Least privilege &amp; secrets:</strong> Scope IAM roles tightly and store credentials in a dedicated secrets manager with rotation.</li>
+        </ul>
+      </section>
+
+      <section id="failures">
+        <h2>Common Failure Modes</h2>
+        <ul>
+          <li><strong>Trusting client input:</strong> Allowing unvalidated URLs or sequential IDs (IDOR) without authorization checks.</li>
+          <li><strong>Unrestricted outbound fetchers:</strong> Letting webhook or preview workers hit internal admin services via SSRF.</li>
+        </ul>
+      </section>
+
+      <nav class="pager" aria-label="Pillar navigation">
+        <a href="observability.html">
+          <span class="pager-label">&larr; Previous</span>
+          <span class="pager-title">Observability</span>
+        </a>
+        <a class="next" href="core-pillars.html">
+          <span class="pager-label">All Pillars &rarr;</span>
+          <span class="pager-title">Core Pillars</span>
+        </a>
+      </nav>
+    </main>
+  </div>
+  <script src="../assets/app.js"></script>
+</body>
+</html>

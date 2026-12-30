@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Caching — System Design Notes</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+</head>
+<body class="utility-dashboard">
+  <header class="topbar">
+    <div class="progress-bar" id="progressBar"></div>
+    <div class="topbar-inner">
+      <div class="breadcrumbs">
+        <a href="../index.html"><strong>System Design Notes</strong></a>
+        <span>/</span>
+        <a href="core-pillars.html">Core Pillars</a>
+        <span>/</span>
+        <strong>Caching</strong>
+      </div>
+      <div class="topbar-actions">
+        <a class="btn" href="../index.html">Home</a>
+        <button class="btn" id="themeToggle" type="button">Dark mode</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="sidebar-box">
+        <nav class="phase-nav" aria-label="Core Pillars">
+          <p class="sidebar-title">Core Pillars</p>
+          <a href="core-pillars.html"><span>All Pillars</span><span class="pnum">00</span></a>
+          <a href="scalability.html"><span>Scalability</span><span class="pnum">01</span></a>
+          <a class="current" href="caching.html"><span>Caching</span><span class="pnum">02</span></a>
+          <a href="storage-and-databases.html"><span>Storage &amp; Databases</span><span class="pnum">03</span></a>
+          <a href="messaging-and-async.html"><span>Messaging &amp; Async</span><span class="pnum">04</span></a>
+          <a href="consistency-and-correctness.html"><span>Consistency</span><span class="pnum">05</span></a>
+          <a href="reliability.html"><span>Reliability</span><span class="pnum">06</span></a>
+          <a href="observability.html"><span>Observability</span><span class="pnum">07</span></a>
+          <a href="security.html"><span>Security</span><span class="pnum">08</span></a>
+        </nav>
+      </div>
+    </aside>
+
+    <main class="article">
+      <div class="wiki-header">
+        <span class="badge">Core Pillars · 02</span>
+        <h1>Caching</h1>
+        <p class="lead">Serving hot reads from fast memory or edge POPs to cut latency and protect databases.</p>
+      </div>
+
+      <section id="concepts">
+        <h2>Key Concepts</h2>
+        <ul>
+          <li><strong>Cache layers:</strong> Browser/CDN edge (static &amp; cacheable HTTP), L1 in-process memory (&lt; 0.1 ms), and L2 Redis/Memcached (~0.5–1 ms).</li>
+          <li><strong>Cache-aside (lazy loading):</strong> App checks cache first; on miss, reads DB and populates cache with a TTL.</li>
+          <li><strong>Write-through / write-behind:</strong> Update cache synchronously on write (write-through) or buffer writes asynchronously (write-behind).</li>
+          <li><strong>Eviction policies:</strong> LRU or TinyLFU to keep the hottest working set in RAM when memory is full.</li>
+          <li><strong>TTL + jitter:</strong> Add random jitter to expiration times so thousands of keys do not expire simultaneously.</li>
+          <li><strong>Negative caching:</strong> Cache "not found" results briefly so repeated lookups for missing keys do not hammer the DB.</li>
+        </ul>
+      </section>
+
+      <section id="failures">
+        <h2>Common Failure Modes</h2>
+        <ul>
+          <li><strong>Cache stampede:</strong> A hot key expires and thousands of concurrent misses hit the DB at once (mitigate with singleflight/request coalescing).</li>
+          <li><strong>Cache penetration:</strong> Requests for nonexistent keys bypass the cache every time (mitigate with negative caching or Bloom filters).</li>
+          <li><strong>Stale data:</strong> Writes update the DB without invalidating or updating the cache.</li>
+        </ul>
+      </section>
+
+      <nav class="pager" aria-label="Pillar navigation">
+        <a href="scalability.html">
+          <span class="pager-label">&larr; Previous</span>
+          <span class="pager-title">Scalability</span>
+        </a>
+        <a class="next" href="storage-and-databases.html">
+          <span class="pager-label">Next &rarr;</span>
+          <span class="pager-title">Storage &amp; Databases</span>
+        </a>
+      </nav>
+    </main>
+  </div>
+  <script src="../assets/app.js"></script>
+</body>
+</html>

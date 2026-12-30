@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Consistency &amp; Correctness — System Design Notes</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+</head>
+<body class="utility-dashboard">
+  <header class="topbar">
+    <div class="progress-bar" id="progressBar"></div>
+    <div class="topbar-inner">
+      <div class="breadcrumbs">
+        <a href="../index.html"><strong>System Design Notes</strong></a>
+        <span>/</span>
+        <a href="core-pillars.html">Core Pillars</a>
+        <span>/</span>
+        <strong>Consistency &amp; Correctness</strong>
+      </div>
+      <div class="topbar-actions">
+        <a class="btn" href="../index.html">Home</a>
+        <button class="btn" id="themeToggle" type="button">Dark mode</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="sidebar-box">
+        <nav class="phase-nav" aria-label="Core Pillars">
+          <p class="sidebar-title">Core Pillars</p>
+          <a href="core-pillars.html"><span>All Pillars</span><span class="pnum">00</span></a>
+          <a href="scalability.html"><span>Scalability</span><span class="pnum">01</span></a>
+          <a href="caching.html"><span>Caching</span><span class="pnum">02</span></a>
+          <a href="storage-and-databases.html"><span>Storage &amp; Databases</span><span class="pnum">03</span></a>
+          <a href="messaging-and-async.html"><span>Messaging &amp; Async</span><span class="pnum">04</span></a>
+          <a class="current" href="consistency-and-correctness.html"><span>Consistency</span><span class="pnum">05</span></a>
+          <a href="reliability.html"><span>Reliability</span><span class="pnum">06</span></a>
+          <a href="observability.html"><span>Observability</span><span class="pnum">07</span></a>
+          <a href="security.html"><span>Security</span><span class="pnum">08</span></a>
+        </nav>
+      </div>
+    </aside>
+
+    <main class="article">
+      <div class="wiki-header">
+        <span class="badge">Core Pillars · 05</span>
+        <h1>Consistency &amp; Correctness</h1>
+        <p class="lead">Guarantees clients observe across replicas, caches, and concurrent writes.</p>
+      </div>
+
+      <section id="concepts">
+        <h2>Key Concepts</h2>
+        <ul>
+          <li><strong>CAP / PACELC:</strong> Under a network partition (P), choose between Consistency (C) and Availability (A). Even without partitions (E), trade off Latency (L) vs. Consistency (C).</li>
+          <li><strong>Strong vs. eventual consistency:</strong> Strong consistency returns the latest write immediately; eventual consistency converges asynchronously after replication lag.</li>
+          <li><strong>Read-your-writes:</strong> Route a user's reads to the primary (or pin session) right after they write so they see their own update.</li>
+          <li><strong>Idempotency keys:</strong> Attach a unique client key to <code>POST</code>/payment requests so network retries never create duplicate records or charges.</li>
+          <li><strong>Quorum (R + W &gt; N):</strong> Overlap read and write replica counts to ensure at least one node holds the latest version.</li>
+        </ul>
+      </section>
+
+      <section id="failures">
+        <h2>Common Failure Modes</h2>
+        <ul>
+          <li><strong>Stale replica reads:</strong> Reading from an async follower right after a write and showing "not found" to the creator.</li>
+          <li><strong>Double writes on retry:</strong> Missing idempotency keys when a client times out and retries a request.</li>
+        </ul>
+      </section>
+
+      <nav class="pager" aria-label="Pillar navigation">
+        <a href="messaging-and-async.html">
+          <span class="pager-label">&larr; Previous</span>
+          <span class="pager-title">Messaging &amp; Async</span>
+        </a>
+        <a class="next" href="reliability.html">
+          <span class="pager-label">Next &rarr;</span>
+          <span class="pager-title">Reliability</span>
+        </a>
+      </nav>
+    </main>
+  </div>
+  <script src="../assets/app.js"></script>
+</body>
+</html>
