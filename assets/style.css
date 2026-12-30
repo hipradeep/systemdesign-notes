@@ -1015,10 +1015,10 @@ body.utility-dashboard .article a {
   text-underline-offset: 3px;
 }
 
-body.utility-dashboard .phase-card,
-body.utility-dashboard .phase-nav a,
-body.utility-dashboard .toc a,
-body.utility-dashboard .pager a {
+body.utility-dashboard .article a.phase-card,
+body.utility-dashboard .article .phase-nav a,
+body.utility-dashboard .article .toc a,
+body.utility-dashboard .article .pager a {
   text-decoration: none;
 }
 
