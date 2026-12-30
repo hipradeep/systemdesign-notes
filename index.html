@@ -35,10 +35,10 @@
           <li><a href="#pillars">2. Core Pillars</a></li>
           <li><a href="#latency">3. Latency Numbers</a></li>
           <li><a href="#estimation">4. Back-of-Envelope Math</a></li>
-          <li><a href="#notes">Deep-Dive Notes</a></li>
+          <li><a href="#notes">System Case Studies</a></li>
         </ul>
-        <nav class="phase-nav" aria-label="Deep-dive notes">
-          <p class="sidebar-title">Deep-Dive Notes</p>
+        <nav class="phase-nav" aria-label="System Case Studies">
+          <p class="sidebar-title">System Case Studies</p>
           <a class="current" href="url-shortener/html/index.html"><span>URL Shortener</span><span class="pnum">7
               phases</span></a>
           <a href="md-viewer.html?file=url-shortener/url_shortener_learning_plan.md"><span>URL Shortener
@@ -97,34 +97,51 @@
         </aside>
 
         <ul>
-          <li><a href="concepts/what-is-system-design.html"><strong>What Is System Design?</strong></a>: Components, HLD/LLD, and 6-step loop</li>
-          <li><a href="concepts/monolithic-vs-microservices.html"><strong>Monolithic vs. Microservices</strong></a>: Coupling, scaling, and team trade-offs</li>
-          <li><a href="concepts/stateful-vs-stateless.html"><strong>Stateful vs. Stateless Services</strong></a>: Externalizing state for horizontal scaling</li>
-          <li><a href="concepts/requirements-and-slos.html"><strong>Requirements, SLOs &amp; Tail Latency</strong></a>: SLI, SLO, SLA, error budgets, and p99</li>
-          <li><a href="concepts/latency-numbers.html"><strong>Latency Numbers</strong></a>: L1 cache to cross-continent</li>
-          <li><a href="concepts/back-of-envelope-math.html"><strong>Back-of-Envelope Math</strong></a>: QPS, storage &amp; bandwidth</li>
-          <li><a href="concepts/fundamental-tradeoffs.html"><strong>Fundamental Trade-Offs</strong></a>: Vertical vs. horizontal, sync vs. async, CAP/PACELC</li>
+          <li><a href="concepts/what-is-system-design.html"><strong>What Is System Design?</strong></a>: Components,
+            HLD/LLD, and 6-step loop</li>
+          <li><a href="concepts/monolithic-vs-microservices.html"><strong>Monolithic vs. Microservices</strong></a>:
+            Coupling, scaling, and team trade-offs</li>
+          <li><a href="concepts/stateful-vs-stateless.html"><strong>Stateful vs. Stateless Services</strong></a>:
+            Externalizing state for horizontal scaling</li>
+          <li><a href="concepts/requirements-and-slos.html"><strong>Requirements, SLOs &amp; Tail Latency</strong></a>:
+            SLI, SLO, SLA, error budgets, and p99</li>
+          <li><a href="concepts/latency-numbers.html"><strong>Latency Numbers</strong></a>: L1 cache to cross-continent
+          </li>
+          <li><a href="concepts/back-of-envelope-math.html"><strong>Back-of-Envelope Math</strong></a>: QPS, storage
+            &amp; bandwidth</li>
+          <li><a href="concepts/fundamental-tradeoffs.html"><strong>Fundamental Trade-Offs</strong></a>: Vertical vs.
+            horizontal, sync vs. async, CAP/PACELC</li>
           <li>
-            <a href="concepts/core-pillars.html"><strong>Core Pillars</strong></a>: Building blocks of scalable, reliable systems
+            <a href="concepts/core-pillars.html"><strong>Core Pillars</strong></a>: Building blocks of scalable,
+            reliable systems
             <ul>
-              <li><a href="concepts/scalability.html"><strong>Scalability</strong></a>: Stateless services, sharding, consistent hashing</li>
-              <li><a href="concepts/caching.html"><strong>Caching</strong></a>: CDN edge, L1/L2 caches, TTL + jitter</li>
-              <li><a href="concepts/storage-and-databases.html"><strong>Storage &amp; Databases</strong></a>: SQL vs. NoSQL, replication, partitioning</li>
-              <li><a href="concepts/messaging-and-async.html"><strong>Messaging &amp; Async</strong></a>: Queues, Kafka logs, DLQ, outbox</li>
-              <li><a href="concepts/consistency-and-correctness.html"><strong>Consistency &amp; Correctness</strong></a>: CAP/PACELC, quorum, idempotency</li>
-              <li><a href="concepts/reliability.html"><strong>Reliability</strong></a>: Timeouts, jittered retries, circuit breakers</li>
-              <li><a href="concepts/observability.html"><strong>Observability</strong></a>: RED/USE metrics, p99 latency, tracing</li>
-              <li><a href="concepts/security.html"><strong>Security</strong></a>: Auth, rate limiting, SSRF/XSS defenses</li>
+              <li><a href="concepts/scalability.html"><strong>Scalability</strong></a>: Stateless services, sharding,
+                consistent hashing</li>
+              <li><a href="concepts/caching.html"><strong>Caching</strong></a>: CDN edge, L1/L2 caches, TTL + jitter
+              </li>
+              <li><a href="concepts/storage-and-databases.html"><strong>Storage &amp; Databases</strong></a>: SQL vs.
+                NoSQL, replication, partitioning</li>
+              <li><a href="concepts/messaging-and-async.html"><strong>Messaging &amp; Async</strong></a>: Queues, Kafka
+                logs, DLQ, outbox</li>
+              <li><a href="concepts/consistency-and-correctness.html"><strong>Consistency &amp;
+                    Correctness</strong></a>: CAP/PACELC, quorum, idempotency</li>
+              <li><a href="concepts/reliability.html"><strong>Reliability</strong></a>: Timeouts, jittered retries,
+                circuit breakers</li>
+              <li><a href="concepts/observability.html"><strong>Observability</strong></a>: RED/USE metrics, p99
+                latency, tracing</li>
+              <li><a href="concepts/security.html"><strong>Security</strong></a>: Auth, rate limiting, SSRF/XSS defenses
+              </li>
             </ul>
           </li>
           <li><a href="concepts/dns.html"><strong>DNS</strong></a>: Domain-to-IP resolution, records, and TTL</li>
-          <li><a href="concepts/load-balancer.html"><strong>Load Balancer</strong></a>: L4/L7 routing, algorithms, health checks</li>
+          <li><a href="concepts/load-balancer.html"><strong>Load Balancer</strong></a>: L4/L7 routing, algorithms,
+            health checks</li>
         </ul>
       </section>
 
 
       <section id="notes">
-        <h2>Deep-Dive Notes</h2>
+        <h2>System Case Studies</h2>
         <p>URL Shortener deep dive: seven progressive phases, interactive labs, and build/verification milestones.</p>
 
         <div class="hub-grid">
