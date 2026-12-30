@@ -1014,6 +1014,13 @@ body.utility-dashboard .pager a:hover {
 }
 
 /* Clickable highlighted term + Right-side detail drawer */
+.hl {
+  background: #fef08a;
+  color: #09090b;
+  padding: 1px 4px;
+  border-radius: 2px;
+}
+
 .term-trigger {
   background: #fef08a;
   color: #09090b;

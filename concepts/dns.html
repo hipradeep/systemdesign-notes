@@ -65,12 +65,12 @@
       <section id="overview">
         <h2>1. Overview</h2>
         <p>
-          <mark style="background: #fef08a; color: #09090b; padding: 1px 4px; border-radius: 2px;">Computers talk over
+          <mark class="hl">Computers talk over
             IP addresses,</mark> while humans remember names. DNS acts as a distributed, hierarchical
-          <mark style="background: #fef08a; color: #09090b; padding: 1px 4px; border-radius: 2px;">phonebook</mark> for
+          <mark class="hl">phonebook</mark> for
           the internet. Instead of storing every domain in one giant database, DNS splits responsibility
           across levels (<code>.</code> root, <code>.com</code> TLD, and domain-specific authoritative servers) and
-          <mark style="background: #fef08a; color: #09090b; padding: 1px 4px; border-radius: 2px;">caches answers at every hop</mark>.
+          <mark class="hl">caches answers at every hop</mark>.
         </p>
       </section>
 
@@ -122,13 +122,13 @@
               <tr>
                 <td><code>CNAME</code></td>
                 <td>Another domain name</td>
-                <td>Aliases <code>www.example.com</code> to <code>d123.cloudfront.net</code> (<mark style="background: #fef08a; color: #09090b; padding: 1px 4px; border-radius: 2px;">cannot be used on the root
+                <td>Aliases <code>www.example.com</code> to <code>d123.cloudfront.net</code> (<mark class="hl">cannot be used on the root
                   apex</mark> <code>example.com</code>).</td>
               </tr>
               <tr>
                 <td><code>ALIAS / ANAME</code></td>
                 <td>Another domain (resolved at DNS provider)</td>
-                <td><mark style="background: #fef08a; color: #09090b; padding: 1px 4px; border-radius: 2px;">Apex/root-domain alternative</mark> to <code>CNAME</code> for cloud load balancers.</td>
+                <td><mark class="hl">Apex/root-domain alternative</mark> to <code>CNAME</code> for cloud load balancers.</td>
               </tr>
               <tr>
                 <td><code>NS</code></td>
@@ -153,18 +153,18 @@
       <section id="caching">
         <h2>4. Caching, TTL &amp; System Design Trade-Offs</h2>
         <ul>
-          <li><strong>TTL (Time To Live):</strong> Controls how long resolvers cache an IP. <mark style="background: #fef08a; color: #09090b; padding: 1px 4px; border-radius: 2px;">High TTL</mark> (e.g., 1 hour) cuts
-            lookup latency and DNS query cost; <mark style="background: #fef08a; color: #09090b; padding: 1px 4px; border-radius: 2px;">low TTL</mark> (e.g., 30–60s) enables faster failover or blue/green traffic
+          <li><strong>TTL (Time To Live):</strong> Controls how long resolvers cache an IP. <mark class="hl">High TTL</mark> (e.g., 1 hour) cuts
+            lookup latency and DNS query cost; <mark class="hl">low TTL</mark> (e.g., 30–60s) enables faster failover or blue/green traffic
             shifts.</li>
           <li><strong>Stale Caches on Failover:</strong> Some ISPs and clients ignore very short TTLs or cache
-            aggressively. <mark style="background: #fef08a; color: #09090b; padding: 1px 4px; border-radius: 2px;">Never rely on DNS alone for instant sub-second failover</mark>; pair it with health-checked load
+            aggressively. <mark class="hl">Never rely on DNS alone for instant sub-second failover</mark>; pair it with health-checked load
             balancers or Anycast IPs.</li>
           <li><strong>GeoDNS / Latency Routing:</strong> Authoritative DNS (Route 53, Cloudflare) can return the IP of
-            the <mark style="background: #fef08a; color: #09090b; padding: 1px 4px; border-radius: 2px;">nearest regional data center</mark> based on the resolver's location.</li>
+            the <mark class="hl">nearest regional data center</mark> based on the resolver's location.</li>
           <li><strong>Round-Robin DNS:</strong> Returning multiple IPs for one domain spreads load coarsely, but DNS has
-            <mark style="background: #fef08a; color: #09090b; padding: 1px 4px; border-radius: 2px;">no built-in health check</mark> if one IP goes down unless the DNS provider actively probes and removes unhealthy
+            <mark class="hl">no built-in health check</mark> if one IP goes down unless the DNS provider actively probes and removes unhealthy
             records.</li>
-          <li><strong>Anycast DNS:</strong> Root servers and major DNS providers advertise the <mark style="background: #fef08a; color: #09090b; padding: 1px 4px; border-radius: 2px;">same IP from dozens of
+          <li><strong>Anycast DNS:</strong> Root servers and major DNS providers advertise the <mark class="hl">same IP from dozens of
             global POPs</mark> so queries automatically route to the nearest healthy node via BGP.</li>
         </ul>
       </section>
