@@ -857,18 +857,25 @@ body.utility-dashboard {
 }
 
 [data-theme="dark"] body.utility-dashboard {
-  --bg: #09090b;
-  --bg-subtle: #111113;
-  --bg-muted: #18181b;
-  --text: #fafafa;
-  --text-muted: #d4d4d8;
-  --text-faint: #71717a;
-  --border: #27272a;
-  --border-strong: #52525b;
-  --accent: #fafafa;
-  --accent-soft: #18181b;
-  --accent-border: #3f3f46;
+  --bg: #0d0f12;
+  --bg-subtle: #14171c;
+  --bg-muted: #1b1f26;
+  --text: #c9d1d9;
+  --text-muted: #9ca3af;
+  --text-faint: #6b7280;
+  --border: #262b33;
+  --border-strong: #3d4450;
+  --accent: #d1d5db;
+  --accent-soft: #1b1f26;
+  --accent-border: #3d4450;
   --shadow: none;
+}
+
+[data-theme="dark"] body.utility-dashboard mark,
+[data-theme="dark"] body.utility-dashboard .hl,
+[data-theme="dark"] body.utility-dashboard .term-trigger {
+  --hl-bg: #e5c158;
+  --hl-text: #0d0f12;
 }
 
 body.utility-dashboard .topbar {
