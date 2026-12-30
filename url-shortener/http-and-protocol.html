@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Phase 1: HTTP, URL &amp; Protocol Fundamentals — URL Shortener Wiki</title>
+  <title>HTTP, URL &amp; Protocol Fundamentals — URL Shortener</title>
   <link rel="stylesheet" href="../assets/style.css" />
 </head>
 <body class="utility-dashboard">
@@ -16,8 +16,8 @@
         <span>/</span>
         <a href="index.html">URL Shortener</a>
         <span>/</span>
-        <strong>Phase 1: HTTP, URL &amp; Protocol Fundamentals</strong>
-        <span class="badge">Phase 1 of 7</span>
+        <strong>HTTP, URL &amp; Protocol Fundamentals</strong>
+        <span class="badge">URL Shortener</span>
       </div>
       <div class="topbar-actions">
         <button class="btn" id="themeToggle" type="button">Dark mode</button>
@@ -58,7 +58,7 @@
               <li><a href="#api-contract">REST Contract</a></li>
             </ul>
           </li>
-          <li><a href="#checkpoint">5. Phase 1 Checkpoint</a></li>
+          <li><a href="#checkpoint">5. Checkpoint</a></li>
         </ul>
         <nav class="phase-nav" aria-label="All phases">
           <p class="sidebar-title">All Phases</p>
@@ -75,7 +75,7 @@
 
     <main class="article">
       <div class="wiki-header">
-        <span class="badge">Phase 1 · Protocol &amp; Edge Layer</span>
+        <span class="badge">URL Shortener · Protocol &amp; Edge Layer</span>
         <h1>HTTP, URL &amp; Protocol Fundamentals</h1>
         <p class="lead">
           Before designing short-code generators or sharded databases, master what happens on the wire:
@@ -84,8 +84,8 @@
       </div>
 
       <section id="overview" class="clearfix">
-        <aside class="infobox" aria-label="Phase 1 Summary">
-          <div class="infobox-header">Phase 1 Quick Reference</div>
+        <aside class="infobox" aria-label="Protocol Summary">
+          <div class="infobox-header">Quick Reference</div>
           <table>
             <tr><th>Scope</th><td>HTTP, URLs, TLS, API Contract</td></tr>
             <tr><th>Primary RFCs</th><td>RFC 3986 (URI), RFC 9110 (HTTP), IDNA 2008</td></tr>
@@ -101,7 +101,7 @@
           a large share of subtle bugs, security incidents, and broken analytics happen <strong>before a database query ever runs</strong>—right at the HTTP and URL parsing boundary.
         </p>
         <p>
-          Phase 1 establishes the correctness and security invariants that every downstream layer (key generation, storage, caching, and analytics) relies on.
+          This step establishes the correctness and security invariants that every downstream layer (key generation, storage, caching, and analytics) relies on.
         </p>
       </section>
 
@@ -380,7 +380,7 @@ Content-Type: application/json
       </section>
 
       <section id="checkpoint">
-        <h2>5. Phase 1 Checkpoint (Self-Test)</h2>
+        <h2>5. Checkpoint (Self-Test)</h2>
 
         <div class="qa-item">
           <strong>1. Bug Hunt:</strong> A user submits <code>https://example.com/search?q=hello#top</code>. Your backend runs <code>url.split('#')[0]</code> before saving. What breaks for the end user?
@@ -420,7 +420,7 @@ Content-Type: application/json
         </a>
         <a class="next" href="short-code-generation.html">
           <span class="pager-label">Next &rarr;</span>
-          <span class="pager-title">Phase 2: Short Code Generation &amp; Key-Space Math</span>
+          <span class="pager-title">Short Code Generation &amp; Key-Space Math</span>
         </a>
       </nav>
     </main>

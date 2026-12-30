@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Phase 3: Storage Modeling, Indexing &amp; Partitioning — URL Shortener Wiki</title>
+  <title>Storage Modeling, Indexing &amp; Partitioning — URL Shortener</title>
   <link rel="stylesheet" href="../assets/style.css" />
 </head>
 <body class="utility-dashboard">
@@ -16,8 +16,8 @@
         <span>/</span>
         <a href="index.html">URL Shortener</a>
         <span>/</span>
-        <strong>Phase 3: Storage Modeling, Indexing &amp; Partitioning</strong>
-        <span class="badge">Phase 3 of 7</span>
+        <strong>Storage Modeling, Indexing &amp; Partitioning</strong>
+        <span class="badge">URL Shortener</span>
       </div>
       <div class="topbar-actions">
         <button class="btn" id="themeToggle" type="button">Dark mode</button>
@@ -37,7 +37,7 @@
           <li><a href="#sharding">3. Sharding &amp; Partitioning</a></li>
           <li><a href="#ttl">4. TTL &amp; Cold Archival</a></li>
           <li><a href="#labs">5. Interactive Labs</a></li>
-          <li><a href="#checkpoint">6. Phase 3 Checkpoint</a></li>
+          <li><a href="#checkpoint">6. Checkpoint</a></li>
         </ul>
         <nav class="phase-nav" aria-label="All phases">
           <p class="sidebar-title">All Phases</p>
@@ -54,7 +54,7 @@
 
     <main class="article">
       <div class="wiki-header">
-        <span class="badge">Phase 3 · Data Layer</span>
+        <span class="badge">URL Shortener · Data Layer</span>
         <h1>Storage Modeling, Indexing &amp; Partitioning</h1>
         <p class="lead">
           URL shorteners are read-dominated key-value workloads with one tricky extra access pattern: users need to
@@ -64,8 +64,8 @@
       </div>
 
       <section id="overview" class="clearfix">
-        <aside class="infobox" aria-label="Phase 3 Summary">
-          <div class="infobox-header">Phase 3 Quick Reference</div>
+        <aside class="infobox" aria-label="Storage Summary">
+          <div class="infobox-header">Quick Reference</div>
           <table>
             <tr><th>Primary Lookup</th><td><code>(domain_id, short_code)</code></td></tr>
             <tr><th>Shard Key</th><td><code>short_code</code> (or hash)</td></tr>
@@ -297,7 +297,7 @@ CREATE INDEX idx_owner_created ON urls (owner_id, created_at DESC);
       </section>
 
       <section id="checkpoint">
-        <h2>6. Phase 3 Checkpoint (Self-Test)</h2>
+        <h2>6. Checkpoint (Self-Test)</h2>
 
         <div class="qa-item">
           <strong>1. Collation bug:</strong> A customer reports that two different links, <code>/Promo</code> and <code>/promo</code>, cannot both exist and one create call fails with a duplicate-key error. What is the root cause and fix?
@@ -343,7 +343,7 @@ CREATE INDEX idx_owner_created ON urls (owner_id, created_at DESC);
       <nav class="pager" aria-label="Phase navigation">
         <a href="short-code-generation.html">
           <span class="pager-label">&larr; Previous</span>
-          <span class="pager-title">Phase 2: Short Code Generation &amp; Key-Space Math</span>
+          <span class="pager-title">Short Code Generation &amp; Key-Space Math</span>
         </a>
         <a class="next" href="caching-and-read-scaling.html">
           <span class="pager-label">Next &rarr;</span>

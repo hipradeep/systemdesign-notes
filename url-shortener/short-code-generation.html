@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Phase 2: Short Code Generation &amp; Key-Space Math — URL Shortener Wiki</title>
+  <title>Short Code Generation &amp; Key-Space Math — URL Shortener</title>
   <link rel="stylesheet" href="../assets/style.css" />
 </head>
 <body class="utility-dashboard">
@@ -16,8 +16,8 @@
         <span>/</span>
         <a href="index.html">URL Shortener</a>
         <span>/</span>
-        <strong>Phase 2: Short Code Generation &amp; Key-Space Math</strong>
-        <span class="badge">Phase 2 of 7</span>
+        <strong>Short Code Generation &amp; Key-Space Math</strong>
+        <span class="badge">URL Shortener</span>
       </div>
       <div class="topbar-actions">
         <button class="btn" id="themeToggle" type="button">Dark mode</button>
@@ -38,7 +38,7 @@
           <li><a href="#kgs">4. Offline Key Generation Service</a></li>
           <li><a href="#obfuscation">5. Predictability &amp; Obfuscation</a></li>
           <li><a href="#labs">6. Interactive Labs</a></li>
-          <li><a href="#checkpoint">7. Phase 2 Checkpoint</a></li>
+          <li><a href="#checkpoint">7. Checkpoint</a></li>
         </ul>
         <nav class="phase-nav" aria-label="All phases">
           <p class="sidebar-title">All Phases</p>
@@ -55,7 +55,7 @@
 
     <main class="article">
       <div class="wiki-header">
-        <span class="badge">Phase 2 · Key Generation</span>
+        <span class="badge">URL Shortener · Key Generation</span>
         <h1>Short Code Generation &amp; Key-Space Math</h1>
         <p class="lead">
           The short code is the primary key of the entire system. This phase covers how to size the key space,
@@ -65,8 +65,8 @@
       </div>
 
       <section id="overview" class="clearfix">
-        <aside class="infobox" aria-label="Phase 2 Summary">
-          <div class="infobox-header">Phase 2 Quick Reference</div>
+        <aside class="infobox" aria-label="Key Generation Summary">
+          <div class="infobox-header">Quick Reference</div>
           <table>
             <tr><th>Default Alphabet</th><td>Base62 (0-9, A-Z, a-z)</td></tr>
             <tr><th>Typical Length</th><td>6–7 characters</td></tr>
@@ -430,7 +430,7 @@ def decrypt(c):
       </section>
 
       <section id="checkpoint">
-        <h2>7. Phase 2 Checkpoint (Self-Test)</h2>
+        <h2>7. Checkpoint (Self-Test)</h2>
 
         <div class="qa-item">
           <strong>1. Capacity:</strong> You expect 1 billion new links per day for 10 years and want the namespace exhausted to stay below 1% total. What minimum code length at Base62 works? Why?
@@ -477,11 +477,11 @@ def decrypt(c):
       <nav class="pager" aria-label="Phase navigation">
         <a href="http-and-protocol.html">
           <span class="pager-label">&larr; Previous</span>
-          <span class="pager-title">Phase 1: HTTP, URL &amp; Protocol Fundamentals</span>
+          <span class="pager-title">HTTP, URL &amp; Protocol Fundamentals</span>
         </a>
         <a class="next" href="storage-and-partitioning.html">
           <span class="pager-label">Next &rarr;</span>
-          <span class="pager-title">Phase 3: Storage Modeling, Indexing &amp; Partitioning</span>
+          <span class="pager-title">Storage Modeling, Indexing &amp; Partitioning</span>
         </a>
       </nav>
     </main>
