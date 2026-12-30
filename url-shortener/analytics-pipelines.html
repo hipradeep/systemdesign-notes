@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Phase 5: Asynchronous Analytics &amp; Streaming Pipelines — URL Shortener Wiki</title>
+  <title>Asynchronous Analytics &amp; Streaming Pipelines — URL Shortener</title>
   <link rel="stylesheet" href="../assets/style.css" />
 </head>
 <body class="utility-dashboard">
@@ -16,8 +16,8 @@
         <span>/</span>
         <a href="index.html">URL Shortener</a>
         <span>/</span>
-        <strong>Phase 5: Asynchronous Analytics &amp; Streaming Pipelines</strong>
-        <span class="badge">Phase 5 of 7</span>
+        <strong>Asynchronous Analytics &amp; Streaming Pipelines</strong>
+        <span class="badge">URL Shortener</span>
       </div>
       <div class="topbar-actions">
         <button class="btn" id="themeToggle" type="button">Dark mode</button>
@@ -37,7 +37,7 @@
           <li><a href="#streaming">3. Stream Processing &amp; OLAP</a></li>
           <li><a href="#probabilistic">4. Probabilistic Structures</a></li>
           <li><a href="#labs">5. Interactive Labs</a></li>
-          <li><a href="#checkpoint">6. Phase 5 Checkpoint</a></li>
+          <li><a href="#checkpoint">6. Checkpoint</a></li>
         </ul>
         <nav class="phase-nav" aria-label="All phases">
           <p class="sidebar-title">All Phases</p>
@@ -54,7 +54,7 @@
 
     <main class="article">
       <div class="wiki-header">
-        <span class="badge">Phase 5 · Telemetry</span>
+        <span class="badge">URL Shortener · Telemetry</span>
         <h1>Asynchronous Analytics &amp; Streaming Pipelines</h1>
         <p class="lead">
           Click analytics is the main reason people pick a URL shortener over a raw redirect. The rule is simple:
@@ -64,8 +64,8 @@
       </div>
 
       <section id="overview" class="clearfix">
-        <aside class="infobox" aria-label="Phase 5 Summary">
-          <div class="infobox-header">Phase 5 Quick Reference</div>
+        <aside class="infobox" aria-label="Analytics Summary">
+          <div class="infobox-header">Quick Reference</div>
           <table>
             <tr><th>Rule #1</th><td>Never block <code>GET /{code}</code> on analytics</td></tr>
             <tr><th>Transport</th><td>Kafka / Redpanda / Pulsar</td></tr>
@@ -299,7 +299,7 @@ Example: ε=0.01, δ=0.01 → w≈272, d≈5, ~5 KB</code></pre>
       </section>
 
       <section id="checkpoint">
-        <h2>6. Phase 5 Checkpoint (Self-Test)</h2>
+        <h2>6. Checkpoint (Self-Test)</h2>
 
         <div class="qa-item">
           <strong>1. Availability:</strong> Kafka goes down for 15 minutes during peak traffic. What should happen to <code>GET /{code}</code>? What happens to analytics?
@@ -345,11 +345,11 @@ Example: ε=0.01, δ=0.01 → w≈272, d≈5, ~5 KB</code></pre>
       <nav class="pager" aria-label="Phase navigation">
         <a href="caching-and-read-scaling.html">
           <span class="pager-label">&larr; Previous</span>
-          <span class="pager-title">Phase 4: Extreme Read Scaling &amp; Caching Architecture</span>
+          <span class="pager-title">Extreme Read Scaling &amp; Caching Architecture</span>
         </a>
         <a class="next" href="security-and-multi-region.html">
           <span class="pager-label">Next &rarr;</span>
-          <span class="pager-title">Phase 6: Security, Abuse Prevention &amp; Multi-Region Reliability</span>
+          <span class="pager-title">Security, Abuse Prevention &amp; Multi-Region Reliability</span>
         </a>
       </nav>
     </main>

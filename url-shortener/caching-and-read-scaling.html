@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Phase 4: Extreme Read Scaling &amp; Caching Architecture — URL Shortener Wiki</title>
+  <title>Extreme Read Scaling &amp; Caching Architecture — URL Shortener</title>
   <link rel="stylesheet" href="../assets/style.css" />
 </head>
 <body class="utility-dashboard">
@@ -16,8 +16,8 @@
         <span>/</span>
         <a href="index.html">URL Shortener</a>
         <span>/</span>
-        <strong>Phase 4: Extreme Read Scaling &amp; Caching Architecture</strong>
-        <span class="badge">Phase 4 of 7</span>
+        <strong>Extreme Read Scaling &amp; Caching Architecture</strong>
+        <span class="badge">URL Shortener</span>
       </div>
       <div class="topbar-actions">
         <button class="btn" id="themeToggle" type="button">Dark mode</button>
@@ -37,7 +37,7 @@
           <li><a href="#failure-modes">3. Cache Failure Modes</a></li>
           <li><a href="#invalidation">4. Invalidation</a></li>
           <li><a href="#labs">5. Interactive Labs</a></li>
-          <li><a href="#checkpoint">6. Phase 4 Checkpoint</a></li>
+          <li><a href="#checkpoint">6. Checkpoint</a></li>
         </ul>
         <nav class="phase-nav" aria-label="All phases">
           <p class="sidebar-title">All Phases</p>
@@ -54,7 +54,7 @@
 
     <main class="article">
       <div class="wiki-header">
-        <span class="badge">Phase 4 · Read Path</span>
+        <span class="badge">URL Shortener · Read Path</span>
         <h1>Extreme Read Scaling &amp; Caching Architecture</h1>
         <p class="lead">
           Redirects are the product. This phase designs the multi-tier cache that keeps <code>GET /{code}</code> under
@@ -63,8 +63,8 @@
       </div>
 
       <section id="overview" class="clearfix">
-        <aside class="infobox" aria-label="Phase 4 Summary">
-          <div class="infobox-header">Phase 4 Quick Reference</div>
+        <aside class="infobox" aria-label="Caching Summary">
+          <div class="infobox-header">Quick Reference</div>
           <table>
             <tr><th>Read Target</th><td>&lt;10 ms p99</td></tr>
             <tr><th>Tiers</th><td>Edge CDN KV → L1 in-process → L2 Redis → DB</td></tr>
@@ -339,7 +339,7 @@ should_refresh = (now + beta * delta * ln(rand())) >= expiry</code></pre>
       </section>
 
       <section id="checkpoint">
-        <h2>6. Phase 4 Checkpoint (Self-Test)</h2>
+        <h2>6. Checkpoint (Self-Test)</h2>
 
         <div class="qa-item">
           <strong>1. Stampede:</strong> A celebrity posts a short link and it expires from Redis during the surge. What happens without protection, and what is the minimal fix?
@@ -389,7 +389,7 @@ should_refresh = (now + beta * delta * ln(rand())) >= expiry</code></pre>
         </a>
         <a class="next" href="analytics-pipelines.html">
           <span class="pager-label">Next &rarr;</span>
-          <span class="pager-title">Phase 5: Asynchronous Analytics &amp; Streaming Pipelines</span>
+          <span class="pager-title">Asynchronous Analytics &amp; Streaming Pipelines</span>
         </a>
       </nav>
     </main>

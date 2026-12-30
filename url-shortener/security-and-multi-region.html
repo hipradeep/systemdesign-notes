@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Phase 6: Security, Abuse Prevention &amp; Multi-Region Reliability — URL Shortener Wiki</title>
+  <title>Security, Abuse Prevention &amp; Multi-Region Reliability — URL Shortener</title>
   <link rel="stylesheet" href="../assets/style.css" />
 </head>
 <body class="utility-dashboard">
@@ -16,8 +16,8 @@
         <span>/</span>
         <a href="index.html">URL Shortener</a>
         <span>/</span>
-        <strong>Phase 6: Security, Abuse Prevention &amp; Multi-Region Reliability</strong>
-        <span class="badge">Phase 6 of 7</span>
+        <strong>Security, Abuse Prevention &amp; Multi-Region Reliability</strong>
+        <span class="badge">URL Shortener</span>
       </div>
       <div class="topbar-actions">
         <button class="btn" id="themeToggle" type="button">Dark mode</button>
@@ -37,7 +37,7 @@
           <li><a href="#multi-region">3. Multi-Region Design</a></li>
           <li><a href="#degradation">4. Graceful Degradation</a></li>
           <li><a href="#labs">5. Interactive Labs</a></li>
-          <li><a href="#checkpoint">6. Phase 6 Checkpoint</a></li>
+          <li><a href="#checkpoint">6. Checkpoint</a></li>
         </ul>
         <nav class="phase-nav" aria-label="All phases">
           <p class="sidebar-title">All Phases</p>
@@ -54,7 +54,7 @@
 
     <main class="article">
       <div class="wiki-header">
-        <span class="badge">Phase 6 · Defense &amp; Reliability</span>
+        <span class="badge">URL Shortener · Defense &amp; Reliability</span>
         <h1>Security, Abuse Prevention &amp; Multi-Region Reliability</h1>
         <p class="lead">
           A link shortener is a high-reputation redirector: attackers want to launder phishing and malware through your
@@ -64,8 +64,8 @@
       </div>
 
       <section id="overview" class="clearfix">
-        <aside class="infobox" aria-label="Phase 6 Summary">
-          <div class="infobox-header">Phase 6 Quick Reference</div>
+        <aside class="infobox" aria-label="Security Summary">
+          <div class="infobox-header">Quick Reference</div>
           <table>
             <tr><th>Rate Limiting</th><td>Token bucket / sliding window at edge</td></tr>
             <tr><th>Dimensions</th><td>IP, API key, ASN, short_code</td></tr>
@@ -360,7 +360,7 @@ HALF-OPEN ──(probe fails)────▶ OPEN</code></pre>
       </section>
 
       <section id="checkpoint">
-        <h2>6. Phase 6 Checkpoint (Self-Test)</h2>
+        <h2>6. Checkpoint (Self-Test)</h2>
 
         <div class="qa-item">
           <strong>1. Rate limiter:</strong> With a fixed-window counter of 100 req/min, an attacker can send 200 requests at a minute boundary. Why, and how do you fix it?
@@ -406,11 +406,11 @@ HALF-OPEN ──(probe fails)────▶ OPEN</code></pre>
       <nav class="pager" aria-label="Phase navigation">
         <a href="analytics-pipelines.html">
           <span class="pager-label">&larr; Previous</span>
-          <span class="pager-title">Phase 5: Asynchronous Analytics &amp; Streaming Pipelines</span>
+          <span class="pager-title">Asynchronous Analytics &amp; Streaming Pipelines</span>
         </a>
         <a class="next" href="build-and-verification.html">
           <span class="pager-label">Next &rarr;</span>
-          <span class="pager-title">Phase 7: Progressive Build &amp; Verification Milestones</span>
+          <span class="pager-title">Progressive Build &amp; Verification Milestones</span>
         </a>
       </nav>
     </main>
