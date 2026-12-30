@@ -99,7 +99,19 @@
         <ul>
           <li><a href="concepts/what-is-system-design.html"><strong>What Is System Design?</strong></a>: Components, HLD/LLD, and 6-step loop</li>
           <li><a href="concepts/monolithic-vs-microservices.html"><strong>Monolithic vs. Microservices</strong></a>: Coupling, scaling, and team trade-offs</li>
-          <li><a href="concepts/core-pillars.html"><strong>Core Pillars</strong></a>: Scale, latency, availability</li>
+          <li>
+            <a href="concepts/core-pillars.html"><strong>Core Pillars</strong></a>: Scale, latency, availability
+            <ul>
+              <li><a href="concepts/scalability.html"><strong>Scalability</strong></a>: Stateless services, sharding, consistent hashing</li>
+              <li><a href="concepts/caching.html"><strong>Caching</strong></a>: CDN edge, L1/L2 caches, TTL + jitter</li>
+              <li><a href="concepts/storage-and-databases.html"><strong>Storage &amp; Databases</strong></a>: SQL vs. NoSQL, replication, partitioning</li>
+              <li><a href="concepts/messaging-and-async.html"><strong>Messaging &amp; Async</strong></a>: Queues, Kafka logs, DLQ, outbox</li>
+              <li><a href="concepts/consistency-and-correctness.html"><strong>Consistency &amp; Correctness</strong></a>: CAP/PACELC, quorum, idempotency</li>
+              <li><a href="concepts/reliability.html"><strong>Reliability</strong></a>: Timeouts, jittered retries, circuit breakers</li>
+              <li><a href="concepts/observability.html"><strong>Observability</strong></a>: RED/USE metrics, p99 latency, tracing</li>
+              <li><a href="concepts/security.html"><strong>Security</strong></a>: Auth, rate limiting, SSRF/XSS defenses</li>
+            </ul>
+          </li>
           <li><a href="concepts/latency-numbers.html"><strong>Latency Numbers</strong></a>: L1 cache to cross-continent</li>
           <li><a href="concepts/back-of-envelope-math.html"><strong>Back-of-Envelope Math</strong></a>: QPS, storage &amp; bandwidth</li>
           <li><a href="concepts/dns.html"><strong>DNS</strong></a>: Domain-to-IP resolution, records, and TTL</li>
