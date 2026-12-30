@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DNS (Domain Name System) — System Design Notes</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+</head>
+<body class="utility-dashboard">
+  <header class="topbar">
+    <div class="progress-bar" id="progressBar"></div>
+    <div class="topbar-inner">
+      <div class="breadcrumbs">
+        <a href="../index.html"><strong>System Design Notes</strong></a>
+        <span>/</span>
+        <span>Concepts</span>
+        <span>/</span>
+        <a href="what-is-system-design.html">What Is System Design?</a>
+        <span>/</span>
+        <strong>DNS</strong>
+      </div>
+      <div class="topbar-actions">
+        <a class="btn" href="../index.html">Home</a>
+        <button class="btn" id="themeToggle" type="button">Dark mode</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="sidebar-box">
+        <p class="sidebar-title">Contents</p>
+        <input class="toc-search" id="tocSearch" type="search" placeholder="Filter sections..." aria-label="Filter sections" />
+        <ul class="toc" id="tocList">
+          <li><a href="#overview">1. Overview</a></li>
+          <li><a href="#resolution">2. Resolution Flow</a></li>
+          <li><a href="#records">3. Record Types</a></li>
+          <li><a href="#caching">4. Caching, TTL &amp; Routing</a></li>
+        </ul>
+        <nav class="phase-nav" aria-label="Concepts">
+          <p class="sidebar-title">Concepts</p>
+          <a href="what-is-system-design.html"><span>What Is System Design?</span><span class="pnum">01</span></a>
+          <a class="current" href="dns.html"><span>DNS</span><span class="pnum">01a</span></a>
+          <a href="core-pillars.html"><span>Core Pillars</span><span class="pnum">02</span></a>
+          <a href="latency-numbers.html"><span>Latency Numbers</span><span class="pnum">03</span></a>
+          <a href="back-of-envelope-math.html"><span>Back-of-Envelope Math</span><span class="pnum">04</span></a>
+          <a href="../md-viewer.html?file=concepts/load_balancer.md"><span>Load Balancer</span><span class="pnum">MD</span></a>
+          <a href="../md-viewer.html?file=concepts/monolithic_vs_microservices.md"><span>Monolithic vs. Microservices</span><span class="pnum">MD</span></a>
+        </nav>
+      </div>
+    </aside>
+
+    <main class="article">
+      <div class="wiki-header">
+        <span class="badge">Concepts · DNS</span>
+        <h1>DNS (Domain Name System)</h1>
+        <p class="lead">
+          Translates human-readable domain names (<code>example.com</code>) into machine-routable IP addresses
+          (<code>93.184.216.34</code>) so clients know which server to connect to.
+        </p>
+      </div>
+
+      <section id="overview">
+        <h2>1. Overview</h2>
+        <p>
+          Computers talk over IP addresses, while humans remember names. DNS acts as a distributed, hierarchical
+          phonebook for the internet. Instead of storing every domain in one giant database, DNS splits responsibility
+          across levels (<code>.</code> root, <code>.com</code> TLD, and domain-specific authoritative servers) and caches
+          answers at every hop.
+        </p>
+      </section>
+
+      <section id="resolution">
+        <h2>2. How DNS Resolution Works</h2>
+        <div class="diagram">
+          <img src="images/dns-resolution.png"
+            alt="DNS resolution flow: Client -> Recursive Resolver -> Root Name Server -> TLD Name Server -> Authoritative NS -> IP returned to Client -> Web Server"
+            style="max-width: 100%; height: auto; display: block; margin: 0 auto; border-radius: 2px;" />
+        </div>
+        <ol>
+          <li><strong>Local Cache Check:</strong> The browser and OS check their local DNS cache (and <code>/etc/hosts</code>). On a hit, no network call is made.</li>
+          <li><strong>Recursive Resolver:</strong> On a miss, the client asks a recursive resolver (typically your ISP, <code>1.1.1.1</code>, or <code>8.8.8.8</code>).</li>
+          <li><strong>Root Name Server (<code>.</code>):</strong> If uncached, the resolver asks a root server, which returns the address of the <code>.com</code> TLD server.</li>
+          <li><strong>TLD Name Server (<code>.com</code>):</strong> The TLD server points the resolver to the authoritative name servers for <code>example.com</code>.</li>
+          <li><strong>Authoritative Name Server:</strong> Returns the actual IP address (<code>A</code>/<code>AAAA</code> record) along with a <strong>TTL</strong> (Time To Live).</li>
+          <li><strong>Cache &amp; Connect:</strong> The resolver caches the answer for <code>TTL</code> seconds, returns the IP to the client, and the client opens a TCP/TLS connection to the web server.</li>
+        </ol>
+      </section>
+
+      <section id="records">
+        <h2>3. Common DNS Record Types</h2>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Record</th>
+                <th>Maps To</th>
+                <th>Typical Use</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>A</code></td>
+                <td>IPv4 address (e.g., <code>93.184.216.34</code>)</td>
+                <td>Points a domain or subdomain to a server or load balancer IP.</td>
+              </tr>
+              <tr>
+                <td><code>AAAA</code></td>
+                <td>IPv6 address</td>
+                <td>Points a domain to an IPv6 endpoint.</td>
+              </tr>
+              <tr>
+                <td><code>CNAME</code></td>
+                <td>Another domain name</td>
+                <td>Aliases <code>www.example.com</code> to <code>d123.cloudfront.net</code> (cannot be used on the root apex <code>example.com</code>).</td>
+              </tr>
+              <tr>
+                <td><code>ALIAS / ANAME</code></td>
+                <td>Another domain (resolved at DNS provider)</td>
+                <td>Apex/root-domain alternative to <code>CNAME</code> for cloud load balancers.</td>
+              </tr>
+              <tr>
+                <td><code>NS</code></td>
+                <td>Name server hostname</td>
+                <td>Delegates a domain or subdomain to authoritative DNS servers.</td>
+              </tr>
+              <tr>
+                <td><code>MX</code></td>
+                <td>Mail server hostname + priority</td>
+                <td>Routes incoming email for the domain.</td>
+              </tr>
+              <tr>
+                <td><code>TXT</code></td>
+                <td>Arbitrary text string</td>
+                <td>Domain ownership verification, SPF, DKIM, DMARC.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="caching">
+        <h2>4. Caching, TTL &amp; System Design Trade-Offs</h2>
+        <ul>
+          <li><strong>TTL (Time To Live):</strong> Controls how long resolvers cache an IP. High TTL (e.g., 1 hour) cuts lookup latency and DNS query cost; low TTL (e.g., 30–60s) enables faster failover or blue/green traffic shifts.</li>
+          <li><strong>Stale Caches on Failover:</strong> Some ISPs and clients ignore very short TTLs or cache aggressively. Never rely on DNS alone for instant sub-second failover; pair it with health-checked load balancers or Anycast IPs.</li>
+          <li><strong>GeoDNS / Latency Routing:</strong> Authoritative DNS (Route 53, Cloudflare) can return the IP of the nearest regional data center based on the resolver's location.</li>
+          <li><strong>Round-Robin DNS:</strong> Returning multiple IPs for one domain spreads load coarsely, but DNS has no built-in health check if one IP goes down unless the DNS provider actively probes and removes unhealthy records.</li>
+          <li><strong>Anycast DNS:</strong> Root servers and major DNS providers advertise the same IP from dozens of global POPs so queries automatically route to the nearest healthy node via BGP.</li>
+        </ul>
+      </section>
+
+      <nav class="pager" aria-label="Concept navigation">
+        <a href="what-is-system-design.html">
+          <span class="pager-label">&larr; Back</span>
+          <span class="pager-title">What Is System Design?</span>
+        </a>
+        <a class="next" href="core-pillars.html">
+          <span class="pager-label">Next &rarr;</span>
+          <span class="pager-title">Core Pillars</span>
+        </a>
+      </nav>
+    </main>
+  </div>
+  <script src="../assets/app.js"></script>
+</body>
+</html>
