@@ -32,7 +32,6 @@
           <li><a href="#pillars">2. Core Pillars</a></li>
           <li><a href="#latency">3. Latency Numbers</a></li>
           <li><a href="#estimation">4. Back-of-Envelope Math</a></li>
-          <li><a href="#method">5. Study Method</a></li>
         </ul>
       </div>
     </aside>
@@ -175,18 +174,6 @@ Quick approximations:
           Estimate early and state assumptions explicitly to size DB capacity, cache memory, shard count, and whether a
           synchronous cross-region call fits the latency budget.
         </div>
-      </section>
-
-      <section id="method">
-        <h2>5. Study Method</h2>
-        <ol>
-          <li><strong>Build the foundation once:</strong> latency numbers, scaling, caching, replication, sharding, queues, consistency, observability.</li>
-          <li><strong>Practice the loop:</strong> requirements → estimates → API/data → high-level design → deep dives → failure modes.</li>
-          <li><strong>Go deep on one system at a time:</strong> read the notes, run every interactive lab, and explain the trade-offs without looking.</li>
-          <li><strong>Answer the checkpoints closed-book.</strong> If you cannot explain the answer, revisit that section before moving on.</li>
-          <li><strong>Build the milestones:</strong> implement a minimal correct version, verify it with tests/load, then add the next layer.</li>
-          <li><strong>Rehearse failures:</strong> for every component, ask "what happens if this dies or slows 10×?" and design a fallback.</li>
-        </ol>
       </section>
 
     </main>
