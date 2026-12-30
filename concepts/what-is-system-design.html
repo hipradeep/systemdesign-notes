@@ -96,6 +96,37 @@
         </div>
       </section>
 
+      <section id="system-types">
+        <h2>Types of Systems</h2>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Type</th>
+                <th>How It Works</th>
+                <th>Pros</th>
+                <th>Trade-Offs</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Monolithic</strong></td>
+                <td>All modules (UI, business logic, data access) run as a single deployable unit on one codebase.</td>
+                <td>Simple to build, test, debug, and deploy; fast in-process calls with no network hops.</td>
+                <td>Harder to scale individual modules independently; large deployments couple all teams.</td>
+              </tr>
+              <tr>
+                <td><strong>Distributed</strong></td>
+                <td>Multiple independent nodes or services communicate over a network and work together as one system.</td>
+                <td>Scales horizontally, isolates failures, and lets teams deploy services independently.</td>
+                <td>Adds network latency, partial failures, distributed tracing, and consistency complexity.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>See also: <a href="../md-viewer.html?file=concepts/monolithic_vs_microservices.md">Monolithic vs. Microservices</a>.</p>
+      </section>
+
       <section id="what-is">
         <h2>6-Step Architecture Loop</h2>
         <ol>
