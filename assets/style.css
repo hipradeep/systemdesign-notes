@@ -1115,4 +1115,12 @@ mark,
 .detail-drawer-body li {
   margin-bottom: 6px;
 }
+blockquote {
+  margin: 12px 0;
+  padding: 10px 14px;
+  border-left: 3px solid var(--border-strong);
+  background: var(--bg-muted);
+  color: var(--text-muted);
+  border-radius: 2px;
+}
 
