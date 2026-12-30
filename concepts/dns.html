@@ -82,16 +82,16 @@
             style="max-width: 100%; height: auto; display: block; margin: 0 auto; border-radius: 2px;" />
         </div>
         <ol>
-          <li><strong>Local Cache Check:</strong> The browser and OS check their <mark style="background: #fef08a; color: #09090b; padding: 1px 4px; border-radius: 2px;">local DNS cache</mark> (and
+          <li><strong>Local Cache Check:</strong> The browser and OS check their <mark class="term-trigger" tabindex="0" role="button" data-term="local-cache">local DNS cache</mark> (and
             <code>/etc/hosts</code>). On a hit, no network call is made.</li>
-          <li><strong>Recursive Resolver:</strong> On a miss, the client asks a <mark style="background: #fef08a; color: #09090b; padding: 1px 4px; border-radius: 2px;">recursive resolver</mark> (typically your ISP,
+          <li><strong>Recursive Resolver:</strong> On a miss, the client asks a <mark class="term-trigger" tabindex="0" role="button" data-term="recursive-resolver">recursive resolver</mark> (typically your ISP,
             <code>1.1.1.1</code>, or <code>8.8.8.8</code>).</li>
-          <li><strong>Root Name Server (<code>.</code>):</strong> If uncached, the resolver asks a <mark style="background: #fef08a; color: #09090b; padding: 1px 4px; border-radius: 2px;">root server</mark>, which
+          <li><strong>Root Name Server (<code>.</code>):</strong> If uncached, the resolver asks a <mark class="term-trigger" tabindex="0" role="button" data-term="root-server">root server</mark>, which
             returns the address of the <code>.com</code> TLD server.</li>
-          <li><strong>TLD Name Server (<code>.com</code>):</strong> The <mark style="background: #fef08a; color: #09090b; padding: 1px 4px; border-radius: 2px;">TLD server</mark> points the resolver to the
+          <li><strong>TLD Name Server (<code>.com</code>):</strong> The <mark class="term-trigger" tabindex="0" role="button" data-term="tld-server">TLD server</mark> points the resolver to the
             authoritative name servers for <code>example.com</code>.</li>
           <li><strong>Authoritative Name Server:</strong> Returns the actual IP address
-            (<code>A</code>/<code>AAAA</code> record) along with a <mark style="background: #fef08a; color: #09090b; padding: 1px 4px; border-radius: 2px;"><strong>TTL</strong> (Time To Live)</mark>.</li>
+            (<code>A</code>/<code>AAAA</code> record) along with a <mark class="term-trigger" tabindex="0" role="button" data-term="ttl"><strong>TTL</strong> (Time To Live)</mark>.</li>
           <li><strong>Cache &amp; Connect:</strong> The resolver caches the answer for <code>TTL</code> seconds, returns
             the IP to the client, and the client opens a TCP/TLS connection to the web server.</li>
         </ol>
@@ -181,7 +181,128 @@
       </nav>
     </main>
   </div>
+  <div class="drawer-backdrop" id="drawerBackdrop"></div>
+  <aside class="detail-drawer" id="detailDrawer" aria-hidden="true" aria-labelledby="drawerTitle">
+    <div class="detail-drawer-header">
+      <h2 class="detail-drawer-title" id="drawerTitle">Details</h2>
+      <button class="btn" id="drawerClose" type="button" aria-label="Close details">Close &times;</button>
+    </div>
+    <div class="detail-drawer-body" id="drawerBody"></div>
+  </aside>
+
   <script src="../assets/app.js"></script>
+  <script>
+    (function () {
+      const DETAILS = {
+        "recursive-resolver": {
+          title: "Recursive Resolver",
+          html: `
+            <p>The DNS middleman between your device (stub resolver) and the internet's DNS hierarchy. Common examples: your ISP's DNS, Cloudflare <code>1.1.1.1</code>, Google <code>8.8.8.8</code>, or a cloud VPC resolver.</p>
+            <h3>1. Recursive vs. Iterative</h3>
+            <ul>
+              <li><strong>Client &rarr; Resolver (Recursive):</strong> Your browser asks once for the final IP and waits for the complete answer.</li>
+              <li><strong>Resolver &rarr; Hierarchy (Iterative):</strong> On a cache miss, the resolver walks the tree step by step:</li>
+            </ul>
+            <ol>
+              <li>Asks <strong>Root (.)</strong> &rarr; gets <code>.com</code> TLD server address.</li>
+              <li>Asks <strong>TLD (.com)</strong> &rarr; gets <code>example.com</code> Authoritative NS address.</li>
+              <li>Asks <strong>Authoritative NS</strong> &rarr; gets <code>93.184.216.34</code> + <code>TTL</code>.</li>
+              <li>Caches the result for <code>TTL</code> seconds and returns the IP to your device.</li>
+            </ol>
+            <h3>2. Why It Matters in System Design</h3>
+            <ul>
+              <li><strong>Shared caching shield:</strong> Millions of users share one ISP/public resolver cache, so most lookups never hit your authoritative servers.</li>
+              <li><strong>Slow cutovers:</strong> Some resolvers clamp or ignore very low TTLs (&lt; 60s), leaving stale IPs active during migrations or failover.</li>
+              <li><strong>GeoDNS accuracy:</strong> Authoritative servers see the <em>resolver's</em> IP, not the user's IP (unless EDNS Client Subnet is passed), so remote resolvers can cause suboptimal regional routing.</li>
+            </ul>
+          `
+        },
+        "local-cache": {
+          title: "Local DNS Cache",
+          html: `
+            <p>The fastest DNS lookup is the one that never leaves your machine.</p>
+            <h3>Lookup Order</h3>
+            <ol>
+              <li><strong>Browser cache:</strong> Chrome/Firefox keep short-lived in-memory DNS entries.</li>
+              <li><strong>OS resolver cache &amp; hosts file:</strong> Checks <code>/etc/hosts</code> (or <code>C:\\Windows\\System32\\drivers\\etc\\hosts</code>) and the OS DNS daemon.</li>
+              <li><strong>Router cache:</strong> Home/office routers often cache DNS answers on the LAN.</li>
+            </ol>
+          `
+        },
+        "root-server": {
+          title: "Root Name Server (.)",
+          html: `
+            <p>Top of the DNS tree. It does not know individual domain IPs; it only knows where each Top-Level Domain (<code>.com</code>, <code>.org</code>, <code>.io</code>) lives.</p>
+            <ul>
+              <li><strong>13 logical root addresses (A–M):</strong> Operated worldwide using <strong>Anycast</strong> across hundreds of physical servers so queries hit the nearest healthy node.</li>
+              <li><strong>Heavily cached:</strong> Recursive resolvers cache TLD referrals for days, so root servers are queried rarely per domain.</li>
+            </ul>
+          `
+        },
+        "tld-server": {
+          title: "TLD Name Server (.com)",
+          html: `
+            <p>Manages all domains under a Top-Level Domain (e.g., <code>.com</code>, <code>.net</code>, <code>.in</code>).</p>
+            <ul>
+              <li>Stores <code>NS</code> records pointing to each domain's authoritative name servers (for example, Route 53 or Cloudflare NS for <code>example.com</code>).</li>
+              <li>Replies with a referral to the authoritative NS, not the final web server IP.</li>
+            </ul>
+          `
+        },
+        "ttl": {
+          title: "TTL (Time To Live)",
+          html: `
+            <p>Duration (in seconds) that a recursive resolver or client may cache a DNS record before re-querying.</p>
+            <ul>
+              <li><strong>High TTL (3600s+):</strong> Fewer authoritative queries and lower latency, but slower IP changes.</li>
+              <li><strong>Low TTL (30–60s):</strong> Faster blue/green cutovers and DNS failover, at the cost of higher query volume.</li>
+              <li><strong>Migration tip:</strong> Lower TTL 24 hours <em>before</em> changing an IP so old cached entries expire on time.</li>
+            </ul>
+          `
+        }
+      };
+
+      const drawer = document.getElementById("detailDrawer");
+      const backdrop = document.getElementById("drawerBackdrop");
+      const titleEl = document.getElementById("drawerTitle");
+      const bodyEl = document.getElementById("drawerBody");
+      const closeBtn = document.getElementById("drawerClose");
+
+      function openDrawer(termKey) {
+        const data = DETAILS[termKey];
+        if (!data) return;
+        titleEl.textContent = data.title;
+        bodyEl.innerHTML = data.html;
+        drawer.classList.add("open");
+        backdrop.classList.add("open");
+        drawer.setAttribute("aria-hidden", "false");
+      }
+
+      function closeDrawer() {
+        drawer.classList.remove("open");
+        backdrop.classList.remove("open");
+        drawer.setAttribute("aria-hidden", "true");
+      }
+
+      document.querySelectorAll(".term-trigger").forEach(function (el) {
+        el.addEventListener("click", function () {
+          openDrawer(el.getAttribute("data-term"));
+        });
+        el.addEventListener("keydown", function (e) {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            openDrawer(el.getAttribute("data-term"));
+          }
+        });
+      });
+
+      closeBtn.addEventListener("click", closeDrawer);
+      backdrop.addEventListener("click", closeDrawer);
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") closeDrawer();
+      });
+    })();
+  </script>
 </body>
 
 </html>
