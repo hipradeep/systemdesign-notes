@@ -46,8 +46,60 @@
         <p class="lead">The 6-step architecture loop for designing and reviewing scalable systems.</p>
       </div>
 
+      <section id="layman">
+        <h2>In Layman's Terms</h2>
+        <p>
+          Think of building a busy restaurant. Before buying equipment or hiring cooks, you draw the floor plan: where
+          customers enter, how orders reach the kitchen, where ingredients are stored, and how extra tables are added
+          during a weekend rush. System design is that same blueprint for software: deciding how servers, databases,
+          caches, and networks connect so an app stays fast and reliable as users grow.
+        </p>
+        <div class="diagram">
+          <img src="images/system-design-primer.png"
+            alt="System Design Primer: CDN, DNS, Data Replication, Caching, Proxies, Micro Services, Load Balancers, and Communication Protocols"
+            style="max-width: 100%; height: auto; display: block; margin: 0 auto; border-radius: 2px;" />
+        </div>
+        <ul>
+          <li><strong>DNS:</strong> Phonebook that turns a website name into a server address.</li>
+          <li><strong>CDN:</strong> Local branch warehouses that keep popular files close to users.</li>
+          <li><strong>Load Balancers:</strong> Traffic cops that split incoming requests across healthy servers.</li>
+          <li><strong>Proxies:</strong> Front-desk gatekeepers that filter, route, or hide backend servers.</li>
+          <li><strong>Caching:</strong> Sticky notes on your desk for frequent answers so you skip the filing cabinet.</li>
+          <li><strong>Data Replication:</strong> Backup copies of your records so nothing is lost if one disk fails.</li>
+          <li><strong>Micro Services:</strong> Splitting one giant kitchen into specialized stations that scale separately.</li>
+          <li><strong>Communication Protocols:</strong> Shared rules (HTTP, gRPC, WebSockets) so services understand each other.</li>
+        </ul>
+      </section>
+
+      <section id="hld-lld">
+        <h2>HLD vs. LLD</h2>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Level</th>
+                <th>Purpose</th>
+                <th>Covers</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>HLD</strong></td>
+                <td>Describes the main components that would be developed for the resulting product.</td>
+                <td>System architecture details, database design, services and processes, relationships between modules, and features.</td>
+              </tr>
+              <tr>
+                <td><strong>LLD</strong></td>
+                <td>Describes the design of each element mentioned in the High-Level Design of the system.</td>
+                <td>Classes, interfaces, relationships between different classes, and actual logic of the various components.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
       <section id="what-is">
-        <p>Standard architecture loop:</p>
+        <h2>6-Step Architecture Loop</h2>
         <ol>
           <li><strong>Clarify requirements:</strong> functional (what does it do?) and non-functional (scale, latency SLA, consistency, availability, security, cost).</li>
           <li><strong>Estimate scale:</strong> users, QPS (read/write ratio), data size, growth, bandwidth.</li>
