@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Phase 0: Requirements &amp; Estimation — URL Shortener Wiki</title>
+  <title>Requirements &amp; Capacity Estimation — URL Shortener</title>
   <link rel="stylesheet" href="../assets/style.css" />
 </head>
 
@@ -18,7 +18,7 @@
         <span>/</span>
         <a href="index.html">URL Shortener</a>
         <span>/</span>
-        <strong>Phase 0: Requirements &amp; Estimation</strong>
+        <strong>Requirements &amp; Estimation</strong>
         <span class="badge">Foundations</span>
       </div>
       <div class="topbar-actions">
@@ -73,7 +73,7 @@
               <li><a href="#availability-lab">Availability Budget</a></li>
             </ul>
           </li>
-          <li><a href="#checkpoint">6. Phase 0 Checkpoint</a></li>
+          <li><a href="#checkpoint">6. Checkpoint</a></li>
         </ul>
         <nav class="phase-nav" aria-label="All phases">
           <p class="sidebar-title">All Phases</p>
@@ -91,7 +91,7 @@
 
     <main class="article">
       <div class="wiki-header">
-        <span class="badge">Phase 0 · Requirements &amp; Math</span>
+        <span class="badge">URL Shortener · Requirements &amp; Math</span>
         <h1>Requirements &amp; Capacity Estimation</h1>
         <p class="lead">
           Before drawing boxes and arrows, pin down what the system must do, the availability and latency it must
@@ -101,8 +101,8 @@
       </div>
 
       <section id="overview" class="clearfix">
-        <aside class="infobox" aria-label="Phase 0 Summary">
-          <div class="infobox-header">Phase 0 Quick Reference</div>
+        <aside class="infobox" aria-label="Requirements Summary">
+          <div class="infobox-header">Quick Reference</div>
           <table>
             <tr>
               <th>Scope</th>
@@ -141,7 +141,7 @@
 
         <p>
           Reads outnumber writes by <mark>100:1</mark>, a single hot link can absorb most traffic, and redirects must stay fast while
-          writes stay idempotent under retries. Phase 0 sets the traffic, storage, and latency constraints that later
+          writes stay idempotent under retries. This step sets the traffic, storage, and latency constraints that later
           phases build on; getting the order of magnitude right decides whether the design needs one database or twenty.
         </p>
       </section>
@@ -645,7 +645,7 @@ Location: https://short.ly/launch26</code></pre>
       </section>
 
       <section id="checkpoint">
-        <h2>6. Phase 0 Checkpoint (Self-Test)</h2>
+        <h2>6. Checkpoint (Self-Test)</h2>
 
         <div class="qa-item">
           <strong>1. Scale Assumption:</strong> If new URLs grow from 100M/month to 1B/month, what happens to write QPS,
