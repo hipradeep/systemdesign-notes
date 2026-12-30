@@ -1013,18 +1013,24 @@ body.utility-dashboard .pager a:hover {
   background: var(--bg-muted);
 }
 
-/* Default yellow highlight + Clickable highlighted term + Right-side detail drawer */
+/* Default yellow highlight (customizable via --hl-bg / --hl-text or .hl-* classes) */
 mark,
 .hl {
-  background: #fef08a;
-  color: #09090b;
+  --hl-bg: #fef08a;
+  --hl-text: #09090b;
+  background: var(--hl-bg);
+  color: var(--hl-text);
   padding: 1px 4px;
   border-radius: 2px;
 }
+.hl-blue { --hl-bg: #bfdbfe; }
+.hl-green { --hl-bg: #bbf7d0; }
+.hl-orange { --hl-bg: #fed7aa; }
+.hl-pink { --hl-bg: #fbcfe8; }
 
 .term-trigger {
-  background: #fef08a;
-  color: #09090b;
+  background: var(--hl-bg, #fef08a);
+  color: var(--hl-text, #09090b);
   padding: 1px 5px;
   border-radius: 2px;
   cursor: pointer;
