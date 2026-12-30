@@ -809,6 +809,10 @@ table.data-table tr:nth-child(even) td {
 .layout.sidebar-hidden .sidebar {
   display: none;
 }
+.layout.sidebar-hidden .article {
+  width: 100%;
+  margin: 0 auto;
+}
 
 /* ==========================================================================
    Monospace / Utility UI Style (Dashboard)
