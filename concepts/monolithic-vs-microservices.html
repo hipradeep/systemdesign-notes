@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Monolithic vs. Microservices — System Design Notes</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+</head>
+<body class="utility-dashboard">
+  <header class="topbar">
+    <div class="progress-bar" id="progressBar"></div>
+    <div class="topbar-inner">
+      <div class="breadcrumbs">
+        <a href="../index.html"><strong>System Design Notes</strong></a>
+        <span>/</span>
+        <span>Concepts</span>
+        <span>/</span>
+        <strong>Monolithic vs. Microservices</strong>
+      </div>
+      <div class="topbar-actions">
+        <a class="btn" href="../index.html">Home</a>
+        <button class="btn" id="themeToggle" type="button">Dark mode</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="sidebar-box">
+        <p class="sidebar-title">Contents</p>
+        <input class="toc-search" id="tocSearch" type="search" placeholder="Filter sections..." aria-label="Filter sections" />
+        <ul class="toc" id="tocList">
+          <li><a href="#diagram">Architecture Diagram</a></li>
+          <li><a href="#monolith">1. Monolithic Architecture</a></li>
+          <li><a href="#microservices">2. Microservices Architecture</a></li>
+          <li><a href="#comparison">3. Summary Comparison</a></li>
+          <li><a href="#when">4. When to Choose Which</a></li>
+        </ul>
+        <nav class="phase-nav" aria-label="Concepts">
+          <p class="sidebar-title">Concepts</p>
+          <a href="what-is-system-design.html"><span>What Is System Design?</span><span class="pnum">01</span></a>
+          <a href="dns.html"><span>DNS</span><span class="pnum">01a</span></a>
+          <a href="core-pillars.html"><span>Core Pillars</span><span class="pnum">02</span></a>
+          <a href="latency-numbers.html"><span>Latency Numbers</span><span class="pnum">03</span></a>
+          <a href="back-of-envelope-math.html"><span>Back-of-Envelope Math</span><span class="pnum">04</span></a>
+          <a href="../md-viewer.html?file=concepts/load_balancer.md"><span>Load Balancer</span><span class="pnum">MD</span></a>
+          <a class="current" href="monolithic-vs-microservices.html"><span>Monolithic vs. Microservices</span><span class="pnum">05</span></a>
+        </nav>
+      </div>
+    </aside>
+
+    <main class="article">
+      <div class="wiki-header">
+        <span class="badge">Concepts · 05</span>
+        <h1>Monolithic vs. Microservices Architecture</h1>
+        <p class="lead">Coupling, scaling, deployment boundaries, and data ownership trade-offs.</p>
+      </div>
+
+      <section id="diagram">
+        <div class="diagram">
+          <img src="images/monolith-vs-microservices.png"
+            alt="Monolithic architecture (single deployable process and shared database) vs Microservices architecture (API Gateway routing to independent services with isolated databases)"
+            style="max-width: 100%; height: auto; display: block; margin: 0 auto; border-radius: 2px;" />
+        </div>
+      </section>
+
+      <section id="monolith">
+        <h2>1. Monolithic Architecture</h2>
+        <p>
+          A monolithic application is built and deployed as a single unit. UI, business logic, and data access live in
+          one codebase, share one database, and run inside the same process.
+        </p>
+
+        <h3>Pros</h3>
+        <ul>
+          <li><strong>Simple to start:</strong> Easy to develop, test, and deploy early in a project.</li>
+          <li><strong>Fast in-process calls:</strong> Modules communicate via memory function calls instead of network hops.</li>
+          <li><strong>Straightforward debugging:</strong> Requests stay inside a single process, making tracing and local reproduction easy.</li>
+          <li><strong>Simple infrastructure:</strong> One deployable artifact and typically one shared database to operate.</li>
+        </ul>
+
+        <h3>Cons</h3>
+        <ul>
+          <li><strong>Coarse scaling:</strong> You cannot scale a single CPU-heavy module without replicating the entire application.</li>
+          <li><strong>Large blast radius:</strong> A memory leak or unhandled crash in one module can bring down the whole process.</li>
+          <li><strong>Slower velocity at scale:</strong> Large teams collide on the same codebase, and build/startup times grow.</li>
+          <li><strong>Stack lock-in:</strong> All modules are tied to the same language, runtime, and framework.</li>
+        </ul>
+      </section>
+
+      <section id="microservices">
+        <h2>2. Microservices Architecture</h2>
+        <p>
+          Microservices split an application into small, independent services organized by business capability (such as
+          User, Order, and Payment services). Each service owns its own database and communicates over the network via
+          HTTP/REST, gRPC, or message brokers.
+        </p>
+
+        <h3>Pros</h3>
+        <ul>
+          <li><strong>Independent scaling:</strong> Scale only the overloaded service (for example, Payment) without scaling everything else.</li>
+          <li><strong>Fault isolation:</strong> If Inventory goes down, User and Search services can degrade gracefully and keep serving traffic.</li>
+          <li><strong>Independent deployments:</strong> Teams ship, test, and roll back their own service without coordinating a full release.</li>
+          <li><strong>Tech stack flexibility:</strong> Each service can pick the language or datastore that fits its workload.</li>
+        </ul>
+
+        <h3>Cons</h3>
+        <ul>
+          <li><strong>Distributed complexity:</strong> Introduces network latency, partial failures, retries, and container orchestration overhead.</li>
+          <li><strong>Data consistency:</strong> Cross-service transactions require Sagas, outbox patterns, or eventual consistency instead of single-DB ACID joins.</li>
+          <li><strong>Harder debugging:</strong> Tracing one user request across services requires distributed tracing (Jaeger, OpenTelemetry) and centralized logs.</li>
+          <li><strong>Operational overhead:</strong> More CI/CD pipelines, service discovery, monitoring, and DevOps maintenance.</li>
+        </ul>
+      </section>
+
+      <section id="comparison">
+        <h2>3. Summary Comparison</h2>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Feature</th>
+                <th>Monolith</th>
+                <th>Microservices</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Structure</strong></td>
+                <td>Single cohesive unit</td>
+                <td>Small, independent distributed services</td>
+              </tr>
+              <tr>
+                <td><strong>Scaling</strong></td>
+                <td>Scale the entire application</td>
+                <td>Scale individual services horizontally</td>
+              </tr>
+              <tr>
+                <td><strong>Deployment</strong></td>
+                <td>All-or-nothing deployment</td>
+                <td>Independent, granular deployments</td>
+              </tr>
+              <tr>
+                <td><strong>Data storage</strong></td>
+                <td>Usually a single shared database</td>
+                <td>Each service owns its own database</td>
+              </tr>
+              <tr>
+                <td><strong>Communication</strong></td>
+                <td>Fast in-memory function calls</td>
+                <td>Over-the-network (HTTP, gRPC, queues)</td>
+              </tr>
+              <tr>
+                <td><strong>Complexity</strong></td>
+                <td>Low initially; rises as codebase grows</td>
+                <td>High initially (infra/DevOps); isolated per service later</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="when">
+        <h2>4. When to Choose Which</h2>
+        <ul>
+          <li><strong>Start with a Monolith when:</strong> Building a new product (MVP), working with a small team, the domain boundaries are still unclear, or fast iteration matters most.</li>
+          <li><strong>Move to Microservices when:</strong> Team coordination on one codebase slows everyone down, specific modules have vastly different scaling/security needs, or build and deploy times block shipping.</li>
+        </ul>
+        <div class="callout">
+          <strong class="callout-title">Best Practice: Modular Monolith</strong>
+          Structure a monolith with strict internal module boundaries and separate schemas per domain so you keep
+          single-process simplicity today while making future service extraction straightforward.
+        </div>
+      </section>
+
+      <nav class="pager" aria-label="Concept navigation">
+        <a href="../md-viewer.html?file=concepts/load_balancer.md">
+          <span class="pager-label">&larr; Previous</span>
+          <span class="pager-title">Load Balancer</span>
+        </a>
+        <a class="next" href="../index.html">
+          <span class="pager-label">Home &rarr;</span>
+          <span class="pager-title">System Design Notes</span>
+        </a>
+      </nav>
+    </main>
+  </div>
+  <script src="../assets/app.js"></script>
+</body>
+</html>
