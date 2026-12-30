@@ -1,11 +1,13 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>System Design Notes — Deep-Dive Engineering Library</title>
   <link rel="stylesheet" href="assets/style.css" />
 </head>
+
 <body class="utility-dashboard">
 
   <header class="topbar">
@@ -25,7 +27,8 @@
     <aside class="sidebar">
       <div class="sidebar-box">
         <p class="sidebar-title">Contents</p>
-        <input class="toc-search" id="tocSearch" type="search" placeholder="Filter sections..." aria-label="Filter sections" />
+        <input class="toc-search" id="tocSearch" type="search" placeholder="Filter sections..."
+          aria-label="Filter sections" />
         <ul class="toc" id="tocList">
           <li><a href="#overview">Overview</a></li>
           <li><a href="#what-is">1. What Is System Design?</a></li>
@@ -36,11 +39,14 @@
         </ul>
         <nav class="phase-nav" aria-label="Deep-dive notes">
           <p class="sidebar-title">Deep-Dive Notes</p>
-          <a class="current" href="url-shortener/html/index.html"><span>URL Shortener</span><span class="pnum">7 phases</span></a>
-          <a href="md-viewer.html?file=url-shortener/url_shortener_learning_plan.md"><span>URL Shortener Plan</span><span class="pnum">MD</span></a>
+          <a class="current" href="url-shortener/html/index.html"><span>URL Shortener</span><span class="pnum">7
+              phases</span></a>
+          <a href="md-viewer.html?file=url-shortener/url_shortener_learning_plan.md"><span>URL Shortener
+              Plan</span><span class="pnum">MD</span></a>
           <a href="md-viewer.html?file=spotify_design.md"><span>Spotify</span><span class="pnum">MD</span></a>
           <a href="md-viewer.html?file=irctc_design.md"><span>IRCTC</span><span class="pnum">MD</span></a>
-          <a href="md-viewer.html?file=blinkit_zepto_design.md"><span>Blinkit / Zepto</span><span class="pnum">MD</span></a>
+          <a href="md-viewer.html?file=blinkit_zepto_design.md"><span>Blinkit / Zepto</span><span
+              class="pnum">MD</span></a>
           <a href="md-viewer.html"><span>Markdown Viewer</span><span class="pnum">iframe</span></a>
         </nav>
       </div>
@@ -48,11 +54,11 @@
 
     <main class="article">
       <div class="wiki-header">
-        <span class="badge">System Design · Notes Home</span>
-        <h1>System Design Notes</h1>
+        <span class="badge">System Design · Home</span>
+        <h1>System Design</h1>
         <p class="lead">
-          Engineering notes for system design: core concepts, back-of-the-envelope math, and
-          deep-dive architectures with interactive labs, failure modes, and self-test checkpoints.
+          System design is the process of designing the elements of a system such as the architecture, modules, and
+          components, the different interfaces of those components, and the data that goes through that system.
         </p>
       </div>
 
@@ -60,22 +66,48 @@
         <aside class="infobox" aria-label="Library Summary">
           <div class="infobox-header">Library Quick Reference</div>
           <table>
-            <tr><th>Purpose</th><td>Learn system design by building intuition</td></tr>
-            <tr><th>Format</th><td>Concepts → math → architecture → labs → self-test</td></tr>
-            <tr><th>Core Skills</th><td>Requirements, estimates, trade-offs, failure modes</td></tr>
-            <tr><th>Most-Asked Concepts</th><td>Load Balancing, Caching, Sharding, Consistent Hashing, Rate Limiting, Kafka, CAP Theorem</td></tr>
-            <tr><th>Most-Asked Designs</th><td><a href="url-shortener/html/index.html">URL Shortener</a>, <a href="md-viewer.html?file=spotify_design.md">Spotify</a>, <a href="md-viewer.html?file=irctc_design.md">IRCTC</a>, <a href="md-viewer.html?file=blinkit_zepto_design.md">Blinkit / Zepto</a></td></tr>
-            <tr><th>Offline Ready</th><td>No external JS/CSS dependencies</td></tr>
+            <tr>
+              <th>Purpose</th>
+              <td>Learn system design by building intuition</td>
+            </tr>
+            <tr>
+              <th>Format</th>
+              <td>Concepts → math → architecture → labs → self-test</td>
+            </tr>
+            <tr>
+              <th>Core Skills</th>
+              <td>Requirements, estimates, trade-offs, failure modes</td>
+            </tr>
+            <tr>
+              <th>Most-Asked Concepts</th>
+              <td>Load Balancing, Caching, Sharding, Consistent Hashing, Rate Limiting, Kafka, CAP Theorem</td>
+            </tr>
+            <tr>
+              <th>Most-Asked Designs</th>
+              <td><a href="url-shortener/html/index.html">URL Shortener</a>, <a
+                  href="md-viewer.html?file=spotify_design.md">Spotify</a>, <a
+                  href="md-viewer.html?file=irctc_design.md">IRCTC</a>, <a
+                  href="md-viewer.html?file=blinkit_zepto_design.md">Blinkit / Zepto</a></td>
+            </tr>
+            <tr>
+              <th>Offline Ready</th>
+              <td>No external JS/CSS dependencies</td>
+            </tr>
           </table>
         </aside>
 
         <ul>
-          <li><a href="concepts/what-is-system-design.html"><strong>What Is System Design?</strong></a>: 6-step architecture loop</li>
+          <li><a href="concepts/what-is-system-design.html"><strong>What Is System Design?</strong></a>: 6-step
+            architecture loop</li>
           <li><a href="concepts/core-pillars.html"><strong>Core Pillars</strong></a>: Scale, latency, availability</li>
-          <li><a href="concepts/latency-numbers.html"><strong>Latency Numbers</strong></a>: L1 cache to cross-continent</li>
-          <li><a href="concepts/back-of-envelope-math.html"><strong>Back-of-Envelope Math</strong></a>: QPS, storage &amp; bandwidth</li>
-          <li><a href="md-viewer.html?file=concepts/load_balancer.md"><strong>Load Balancer</strong></a>: L4/L7 routing, algorithms, health checks</li>
-          <li><a href="md-viewer.html?file=concepts/monolithic_vs_microservices.md"><strong>Monolithic vs. Microservices</strong></a>: Coupling, scaling, and team trade-offs</li>
+          <li><a href="concepts/latency-numbers.html"><strong>Latency Numbers</strong></a>: L1 cache to cross-continent
+          </li>
+          <li><a href="concepts/back-of-envelope-math.html"><strong>Back-of-Envelope Math</strong></a>: QPS, storage
+            &amp; bandwidth</li>
+          <li><a href="md-viewer.html?file=concepts/load_balancer.md"><strong>Load Balancer</strong></a>: L4/L7 routing,
+            algorithms, health checks</li>
+          <li><a href="md-viewer.html?file=concepts/monolithic_vs_microservices.md"><strong>Monolithic vs.
+                Microservices</strong></a>: Coupling, scaling, and team trade-offs</li>
         </ul>
       </section>
 
@@ -86,15 +118,22 @@
 
         <div class="hub-grid">
           <a class="phase-card" href="url-shortener/html/index.html">
-            <svg viewBox="0 0 320 72" width="100%" height="72" aria-hidden="true" style="border:1px solid var(--border-strong);border-radius:2px;background:var(--bg-muted);margin-bottom:10px;display:block;">
-              <rect x="16" y="20" width="64" height="32" rx="2" fill="var(--bg-subtle)" stroke="var(--text)" stroke-width="1.5"/>
-              <text x="48" y="40" text-anchor="middle" fill="var(--text)" font-size="11" font-family="ui-monospace,Consolas,monospace" font-weight="600">Client</text>
-              <path d="M84 36h26" stroke="var(--text)" stroke-width="1.5" stroke-dasharray="3 2"/>
-              <rect x="114" y="20" width="76" height="32" rx="2" fill="var(--bg-subtle)" stroke="var(--text)" stroke-width="1.5"/>
-              <text x="152" y="40" text-anchor="middle" fill="var(--text)" font-size="11" font-family="ui-monospace,Consolas,monospace" font-weight="600">Edge/Cache</text>
-              <path d="M194 36h26" stroke="var(--text)" stroke-width="1.5" stroke-dasharray="3 2"/>
-              <rect x="224" y="20" width="80" height="32" rx="2" fill="var(--bg-subtle)" stroke="var(--text)" stroke-width="1.5"/>
-              <text x="264" y="40" text-anchor="middle" fill="var(--text)" font-size="11" font-family="ui-monospace,Consolas,monospace" font-weight="600">Base62+DB</text>
+            <svg viewBox="0 0 320 72" width="100%" height="72" aria-hidden="true"
+              style="border:1px solid var(--border-strong);border-radius:2px;background:var(--bg-muted);margin-bottom:10px;display:block;">
+              <rect x="16" y="20" width="64" height="32" rx="2" fill="var(--bg-subtle)" stroke="var(--text)"
+                stroke-width="1.5" />
+              <text x="48" y="40" text-anchor="middle" fill="var(--text)" font-size="11"
+                font-family="ui-monospace,Consolas,monospace" font-weight="600">Client</text>
+              <path d="M84 36h26" stroke="var(--text)" stroke-width="1.5" stroke-dasharray="3 2" />
+              <rect x="114" y="20" width="76" height="32" rx="2" fill="var(--bg-subtle)" stroke="var(--text)"
+                stroke-width="1.5" />
+              <text x="152" y="40" text-anchor="middle" fill="var(--text)" font-size="11"
+                font-family="ui-monospace,Consolas,monospace" font-weight="600">Edge/Cache</text>
+              <path d="M194 36h26" stroke="var(--text)" stroke-width="1.5" stroke-dasharray="3 2" />
+              <rect x="224" y="20" width="80" height="32" rx="2" fill="var(--bg-subtle)" stroke="var(--text)"
+                stroke-width="1.5" />
+              <text x="264" y="40" text-anchor="middle" fill="var(--text)" font-size="11"
+                font-family="ui-monospace,Consolas,monospace" font-weight="600">Base62+DB</text>
             </svg>
             <span class="phase-num">Deep-Dive Note · 7 Phases</span>
             <span class="phase-name">URL Shortener Engineering</span>
@@ -104,18 +143,21 @@
         </div>
 
         <h3>Other Markdown Design Notes</h3>
-        <p>Open the original <code>.md</code> files in the iframe-based <a href="md-viewer.html">Markdown Viewer</a>.</p>
+        <p>Open the original <code>.md</code> files in the iframe-based <a href="md-viewer.html">Markdown Viewer</a>.
+        </p>
         <div class="hub-grid">
           <a class="phase-card" href="md-viewer.html?file=spotify_design.md">
             <span class="phase-num">Markdown Note</span>
             <span class="phase-name">Spotify — System Design</span>
-            <span class="phase-desc">Architecture, storage, caching, and streaming trade-offs for a music streaming platform.</span>
+            <span class="phase-desc">Architecture, storage, caching, and streaming trade-offs for a music streaming
+              platform.</span>
             <span class="phase-meta">Open in iframe viewer</span>
           </a>
           <a class="phase-card" href="md-viewer.html?file=irctc_design.md">
             <span class="phase-num">Markdown Note</span>
             <span class="phase-name">IRCTC — System Design</span>
-            <span class="phase-desc">High-concurrency ticketing, seat inventory, payments, and reliability under booking surges.</span>
+            <span class="phase-desc">High-concurrency ticketing, seat inventory, payments, and reliability under booking
+              surges.</span>
             <span class="phase-meta">Open in iframe viewer</span>
           </a>
           <a class="phase-card" href="md-viewer.html?file=blinkit_zepto_design.md">
@@ -150,5 +192,5 @@
 
   <script src="assets/app.js"></script>
 </body>
-</html>
 
+</html>
