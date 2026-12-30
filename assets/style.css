@@ -1013,7 +1013,8 @@ body.utility-dashboard .pager a:hover {
   background: var(--bg-muted);
 }
 
-/* Clickable highlighted term + Right-side detail drawer */
+/* Default yellow highlight + Clickable highlighted term + Right-side detail drawer */
+mark,
 .hl {
   background: #fef08a;
   color: #09090b;
