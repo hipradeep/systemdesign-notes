@@ -27,14 +27,23 @@
   <div class="layout">
     <aside class="sidebar">
       <div class="sidebar-box">
-        <nav class="phase-nav" aria-label="Concepts">
-          <p class="sidebar-title">Concepts</p>
+        <p class="sidebar-title">Contents</p>
+        <input class="toc-search" id="tocSearch" type="search" placeholder="Filter sections..." aria-label="Filter sections" />
+        <ul class="toc" id="tocList">
+          <li><a href="#layman">System Components</a></li>
+          <li><a href="#hld-lld">HLD vs. LLD</a></li>
+          <li><a href="#system-types">Types of Systems</a></li>
+          <li><a href="#what-is">6-Step Architecture Loop</a></li>
+        </ul>
+        <nav class="phase-nav" aria-label="Foundations">
+          <p class="sidebar-title">Foundations</p>
           <a class="current" href="what-is-system-design.html"><span>What Is System Design?</span><span class="pnum">01</span></a>
-          <a href="core-pillars.html"><span>Core Pillars</span><span class="pnum">02</span></a>
-          <a href="latency-numbers.html"><span>Latency Numbers</span><span class="pnum">03</span></a>
-          <a href="back-of-envelope-math.html"><span>Back-of-Envelope Math</span><span class="pnum">04</span></a>
-          <a href="../md-viewer.html?file=concepts/load_balancer.md"><span>Load Balancer</span><span class="pnum">MD</span></a>
-          <a href="monolithic-vs-microservices.html"><span>Monolithic vs. Microservices</span><span class="pnum">05</span></a>
+          <a href="monolithic-vs-microservices.html"><span>Monolithic vs. Microservices</span><span class="pnum">02</span></a>
+          <a href="stateful-vs-stateless.html"><span>Stateful vs. Stateless</span><span class="pnum">03</span></a>
+          <a href="requirements-and-slos.html"><span>Requirements &amp; SLOs</span><span class="pnum">04</span></a>
+          <a href="latency-numbers.html"><span>Latency Numbers</span><span class="pnum">05</span></a>
+          <a href="back-of-envelope-math.html"><span>Back-of-Envelope Math</span><span class="pnum">06</span></a>
+          <a href="fundamental-tradeoffs.html"><span>Fundamental Trade-Offs</span><span class="pnum">07</span></a>
         </nav>
       </div>
     </aside>
@@ -149,9 +158,9 @@
           <span class="pager-label">&larr; Home</span>
           <span class="pager-title">System Design Notes</span>
         </a>
-        <a class="next" href="core-pillars.html">
+        <a class="next" href="monolithic-vs-microservices.html">
           <span class="pager-label">Next &rarr;</span>
-          <span class="pager-title">Core Pillars</span>
+          <span class="pager-title">Monolithic vs. Microservices</span>
         </a>
       </nav>
     </main>
