@@ -56,18 +56,17 @@
         </p>
         <div class="diagram">
           <img src="images/system-design-primer.png"
-            alt="System Design Primer: CDN, DNS, Data Replication, Caching, Proxies, Micro Services, Load Balancers, and Communication Protocols"
+            alt="Basic system components flow: Client -> DNS/CDN -> Load Balancer -> App Servers -> Cache/Database/Queue"
             style="max-width: 100%; height: auto; display: block; margin: 0 auto; border-radius: 2px;" />
         </div>
         <ul>
-          <li><strong>DNS:</strong> Phonebook that turns a website name into a server address.</li>
-          <li><strong>CDN:</strong> Local branch warehouses that keep popular files close to users.</li>
-          <li><strong>Load Balancers:</strong> Traffic cops that split incoming requests across healthy servers.</li>
-          <li><strong>Proxies:</strong> Front-desk gatekeepers that filter, route, or hide backend servers.</li>
-          <li><strong>Caching:</strong> Sticky notes on your desk for frequent answers so you skip the filing cabinet.</li>
-          <li><strong>Data Replication:</strong> Backup copies of your records so nothing is lost if one disk fails.</li>
-          <li><strong>Micro Services:</strong> Splitting one giant kitchen into specialized stations that scale separately.</li>
-          <li><strong>Communication Protocols:</strong> Shared rules (HTTP, gRPC, WebSockets) so services understand each other.</li>
+          <li><strong>DNS:</strong> Phonebook that turns a website name into a server IP address.</li>
+          <li><strong>CDN / Edge:</strong> Local branch warehouses that serve static files (images, JS, CSS) close to users.</li>
+          <li><strong>Load Balancer:</strong> Traffic cop that splits incoming requests across healthy servers.</li>
+          <li><strong>App Servers:</strong> Workers running your API and business logic.</li>
+          <li><strong>Cache (Redis):</strong> Sticky notes in fast RAM for frequent reads so you skip the database.</li>
+          <li><strong>Database &amp; DB Replica:</strong> Durable filing cabinet for source-of-truth data, with backup copies for safety and extra read capacity.</li>
+          <li><strong>Message Queue &amp; Worker:</strong> Ticket rail for slow background tasks (emails, analytics) so users do not wait.</li>
         </ul>
       </section>
 
