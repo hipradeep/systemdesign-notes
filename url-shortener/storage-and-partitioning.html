@@ -6,7 +6,7 @@
   <title>Phase 3: Storage Modeling, Indexing &amp; Partitioning — URL Shortener Wiki</title>
   <link rel="stylesheet" href="../assets/style.css" />
 </head>
-<body>
+<body class="utility-dashboard">
 
   <header class="topbar">
     <div class="progress-bar" id="progressBar"></div>
@@ -41,13 +41,13 @@
         </ul>
         <nav class="phase-nav" aria-label="All phases">
           <p class="sidebar-title">All Phases</p>
-          <a href="phase-1.html"><span>HTTP, URL &amp; Protocol</span><span class="pnum">01</span></a>
-          <a href="phase-2.html"><span>Short Codes &amp; Key Space</span><span class="pnum">02</span></a>
-          <a class="current" href="phase-3.html"><span>Storage &amp; Partitioning</span><span class="pnum">03</span></a>
-          <a href="phase-4.html"><span>Read Scaling &amp; Caching</span><span class="pnum">04</span></a>
-          <a href="phase-5.html"><span>Analytics Pipelines</span><span class="pnum">05</span></a>
-          <a href="phase-6.html"><span>Security &amp; Multi-Region</span><span class="pnum">06</span></a>
-          <a href="phase-7.html"><span>Build &amp; Verification</span><span class="pnum">07</span></a>
+          <a href="http-and-protocol.html"><span>HTTP, URL &amp; Protocol</span><span class="pnum">01</span></a>
+          <a href="short-code-generation.html"><span>Short Codes &amp; Key Space</span><span class="pnum">02</span></a>
+          <a class="current" href="storage-and-partitioning.html"><span>Storage &amp; Partitioning</span><span class="pnum">03</span></a>
+          <a href="caching-and-read-scaling.html"><span>Read Scaling &amp; Caching</span><span class="pnum">04</span></a>
+          <a href="analytics-pipelines.html"><span>Analytics Pipelines</span><span class="pnum">05</span></a>
+          <a href="security-and-multi-region.html"><span>Security &amp; Multi-Region</span><span class="pnum">06</span></a>
+          <a href="build-and-verification.html"><span>Build &amp; Verification</span><span class="pnum">07</span></a>
         </nav>
       </div>
     </aside>
@@ -341,11 +341,11 @@ CREATE INDEX idx_owner_created ON urls (owner_id, created_at DESC);
       </section>
 
       <nav class="pager" aria-label="Phase navigation">
-        <a href="phase-2.html">
+        <a href="short-code-generation.html">
           <span class="pager-label">&larr; Previous</span>
           <span class="pager-title">Phase 2: Short Code Generation &amp; Key-Space Math</span>
         </a>
-        <a class="next" href="phase-4.html">
+        <a class="next" href="caching-and-read-scaling.html">
           <span class="pager-label">Next &rarr;</span>
           <span class="pager-title">Phase 4: Extreme Read Scaling &amp; Caching Architecture</span>
         </a>
