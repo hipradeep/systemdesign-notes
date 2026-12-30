@@ -200,6 +200,7 @@
             <p>The DNS middleman between your device (stub resolver) and the internet's DNS hierarchy. Common examples: your ISP's DNS, Cloudflare <code>1.1.1.1</code>, Google <code>8.8.8.8</code>, or a cloud VPC resolver.</p>
             <h3>1. Recursive vs. Iterative</h3>
             <ul>
+              <li><strong>Client &rarr; Resolver (Recursive):</strong> Your browser asks once for the final IP and waits for the complete answer.</li>
               <li><strong>Resolver &rarr; Hierarchy (Iterative):</strong> On a cache miss, the resolver walks the tree step by step:</li>
             </ul>
             <ol>
