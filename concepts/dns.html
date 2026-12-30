@@ -205,8 +205,8 @@
             </ul>
             <ol>
               <li>Asks <strong>Root (.)</strong> &rarr; gets <code>.com</code> TLD server address.</li>
-              <li>Asks <strong>TLD (.com)</strong> &rarr; gets <code>example.com</code> Authoritative NS address.</li>
-              <li>Asks <strong>Authoritative NS</strong> &rarr; gets <code>93.184.216.34</code> + <code>TTL</code>.</li>
+              <li>Asks <strong>TLD (.com)</strong> &rarr; gets <code>example.com</code> Authoritative NS (Name Server) address.</li>
+              <li>Asks <strong>Authoritative NS (Name Server)</strong> &rarr; gets <code>93.184.216.34</code> + <code>TTL</code>.</li>
               <li>Caches the result for <code>TTL</code> seconds and returns the IP to your device.</li>
             </ol>
             <blockquote>
@@ -250,8 +250,9 @@
           html: `
             <p>Manages all domains under a Top-Level Domain (e.g., <code>.com</code>, <code>.net</code>, <code>.in</code>).</p>
             <ul>
-              <li>Stores <code>NS</code> records pointing to each domain's authoritative name servers (for example, Route 53 or Cloudflare NS for <code>example.com</code>).</li>
-              <li>Replies with a referral to the authoritative NS, not the final web server IP.</li>
+              <li><strong>NS (Name Server) records:</strong> Tells the internet which DNS servers are authoritative (source of truth) for a domain (for example, <code>ns1.cloudflare.com</code> or AWS Route 53).</li>
+              <li><strong>Referral only:</strong> Replies with the authoritative NS address for <code>example.com</code>, not the final web server IP.</li>
+              <li><strong>Real-world delegation:</strong> Updating <code>NS</code> records at your registrar (GoDaddy, Namecheap) to Cloudflare or Route 53 hands over DNS management (<code>A</code>, <code>CNAME</code>, <code>MX</code>, <code>TXT</code>) to that provider.</li>
             </ul>
           `
         },
