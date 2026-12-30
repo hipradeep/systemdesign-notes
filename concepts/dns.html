@@ -84,8 +84,7 @@
         <ol>
           <li><strong>Local Cache Check:</strong> The browser and OS check their <mark class="term-trigger" tabindex="0" role="button" data-term="local-cache">local DNS cache</mark> (and
             <code>/etc/hosts</code>). On a hit, no network call is made.</li>
-          <li><strong>Recursive Resolver:</strong> On a miss, the client asks a <mark class="term-trigger" tabindex="0" role="button" data-term="recursive-resolver">recursive resolver</mark> (typically your ISP,
-            <code>1.1.1.1</code>, or <code>8.8.8.8</code>).</li>
+          <li><strong>Recursive Resolver (Recursive query):</strong> On a miss, your device asks a <mark class="term-trigger" tabindex="0" role="button" data-term="recursive-resolver">recursive resolver</mark> (typically your ISP, <code>1.1.1.1</code>, or <code>8.8.8.8</code>) once: <em>"Give me the final IP for <code>example.com</code>."</em> Your browser waits for the complete answer, not referrals.</li>
           <li><strong>Root Name Server (<code>.</code>):</strong> If uncached, the resolver asks a <mark class="term-trigger" tabindex="0" role="button" data-term="root-server">root server</mark>, which
             returns the address of the <code>.com</code> TLD server.</li>
           <li><strong>TLD Name Server (<code>.com</code>):</strong> The <mark class="term-trigger" tabindex="0" role="button" data-term="tld-server">TLD server</mark> points the resolver to the
