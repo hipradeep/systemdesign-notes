@@ -212,6 +212,9 @@
             <blockquote>
               Root (.) is the <strong>top-level directory of the entire internet's DNS</strong>: a small global cluster of 13 root server addresses that only answers one question: <em>"Which TLD server handles .com, .org, .in, etc.?"</em> so recursive resolvers know where to go next.
             </blockquote>
+            <blockquote>
+              <strong>TLD (Top-Level Domain)</strong> is the last segment of a domain name (like <code>.com</code>, <code>.org</code>, or <code>.in</code>): its name servers act like a registry desk answering <em>"Which authoritative name servers manage <code>example.com</code>?"</em>
+            </blockquote>
             <h3>2. Why It Matters in System Design</h3>
             <ul>
               <li><strong>Shared caching shield:</strong> Millions of users share one ISP/public resolver cache, so most lookups never hit your authoritative servers.</li>
