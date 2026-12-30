@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>What Is System Design? — System Design Notes</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+</head>
+<body class="utility-dashboard">
+  <header class="topbar">
+    <div class="progress-bar" id="progressBar"></div>
+    <div class="topbar-inner">
+      <div class="breadcrumbs">
+        <a href="../index.html"><strong>System Design Notes</strong></a>
+        <span>/</span>
+        <span>Concepts</span>
+        <span>/</span>
+        <strong>What Is System Design?</strong>
+      </div>
+      <div class="topbar-actions">
+        <a class="btn" href="../index.html">Home</a>
+        <button class="btn" id="themeToggle" type="button">Dark mode</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="sidebar-box">
+        <nav class="phase-nav" aria-label="Concepts">
+          <p class="sidebar-title">Concepts</p>
+          <a class="current" href="what-is-system-design.html"><span>What Is System Design?</span><span class="pnum">01</span></a>
+          <a href="core-pillars.html"><span>Core Pillars</span><span class="pnum">02</span></a>
+          <a href="latency-numbers.html"><span>Latency Numbers</span><span class="pnum">03</span></a>
+          <a href="back-of-envelope-math.html"><span>Back-of-Envelope Math</span><span class="pnum">04</span></a>
+          <a href="../md-viewer.html?file=concepts/load_balancer.md"><span>Load Balancer</span><span class="pnum">MD</span></a>
+          <a href="../md-viewer.html?file=concepts/monolithic_vs_microservices.md"><span>Monolithic vs. Microservices</span><span class="pnum">MD</span></a>
+        </nav>
+      </div>
+    </aside>
+
+    <main class="article">
+      <div class="wiki-header">
+        <span class="badge">Concepts · 01</span>
+        <h1>What Is System Design?</h1>
+        <p class="lead">The 6-step architecture loop for designing and reviewing scalable systems.</p>
+      </div>
+
+      <section id="what-is">
+        <p>Standard architecture loop:</p>
+        <ol>
+          <li><strong>Clarify requirements:</strong> functional (what does it do?) and non-functional (scale, latency SLA, consistency, availability, security, cost).</li>
+          <li><strong>Estimate scale:</strong> users, QPS (read/write ratio), data size, growth, bandwidth.</li>
+          <li><strong>Define API &amp; data model:</strong> core endpoints, entities, access patterns, indexing needs.</li>
+          <li><strong>High-level design:</strong> clients → edge → services → cache → storage → async pipelines.</li>
+          <li><strong>Deep dive on trade-offs:</strong> partitioning, replication, caching, queues, consistency, failure modes.</li>
+          <li><strong>Bottlenecks &amp; operations:</strong> what breaks first, how you detect it, and how you degrade gracefully.</li>
+        </ol>
+        <div class="callout">
+          <strong class="callout-title">State the Access Pattern and Trade-Off</strong>
+          Pair every technology choice with its access pattern and trade-off (for example, "cache the 5% working set in
+          Redis with a 5-minute TTL because reads are 99:1 and the DB working set exceeds RAM" instead of just "use Redis").
+        </div>
+      </section>
+
+      <nav class="pager" aria-label="Concept navigation">
+        <a href="../index.html">
+          <span class="pager-label">&larr; Home</span>
+          <span class="pager-title">System Design Notes</span>
+        </a>
+        <a class="next" href="core-pillars.html">
+          <span class="pager-label">Next &rarr;</span>
+          <span class="pager-title">Core Pillars</span>
+        </a>
+      </nav>
+    </main>
+  </div>
+  <script src="../assets/app.js"></script>
+</body>
+</html>

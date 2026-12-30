@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Latency Numbers — System Design Notes</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+</head>
+<body class="utility-dashboard">
+  <header class="topbar">
+    <div class="progress-bar" id="progressBar"></div>
+    <div class="topbar-inner">
+      <div class="breadcrumbs">
+        <a href="../index.html"><strong>System Design Notes</strong></a>
+        <span>/</span>
+        <span>Concepts</span>
+        <span>/</span>
+        <strong>Latency Numbers</strong>
+      </div>
+      <div class="topbar-actions">
+        <a class="btn" href="../index.html">Home</a>
+        <button class="btn" id="themeToggle" type="button">Dark mode</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="sidebar-box">
+        <nav class="phase-nav" aria-label="Concepts">
+          <p class="sidebar-title">Concepts</p>
+          <a href="what-is-system-design.html"><span>What Is System Design?</span><span class="pnum">01</span></a>
+          <a href="core-pillars.html"><span>Core Pillars</span><span class="pnum">02</span></a>
+          <a class="current" href="latency-numbers.html"><span>Latency Numbers</span><span class="pnum">03</span></a>
+          <a href="back-of-envelope-math.html"><span>Back-of-Envelope Math</span><span class="pnum">04</span></a>
+          <a href="../md-viewer.html?file=concepts/load_balancer.md"><span>Load Balancer</span><span class="pnum">MD</span></a>
+          <a href="../md-viewer.html?file=concepts/monolithic_vs_microservices.md"><span>Monolithic vs. Microservices</span><span class="pnum">MD</span></a>
+        </nav>
+      </div>
+    </aside>
+
+    <main class="article">
+      <div class="wiki-header">
+        <span class="badge">Concepts · 03</span>
+        <h1>Latency Numbers Every Engineer Should Know</h1>
+        <p class="lead">Reference timings from L1 cache hits to cross-continent network round-trips.</p>
+      </div>
+
+      <section id="latency">
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Operation</th>
+                <th>Approximate Latency</th>
+                <th>Design Implication</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>L1 cache reference</td><td>~1 ns</td><td>In-process data structures are effectively free.</td></tr>
+              <tr><td>Main memory reference</td><td>~100 ns</td><td>L1 cache hits beat network round trips by orders of magnitude.</td></tr>
+              <tr><td>SSD random read</td><td>~100 µs</td><td>Local SSD beats disk seeks but still costs vs RAM.</td></tr>
+              <tr><td>Redis / local datacenter RTT</td><td>~0.5 ms</td><td>L2 cache lookup budget for a 10 ms p99 target.</td></tr>
+              <tr><td>Disk seek</td><td>~10 ms</td><td>Random HDD I/O dominates; prefer sequential/B-Tree page cache or LSM.</td></tr>
+              <tr><td>Same-region round trip</td><td>~0.5–2 ms</td><td>Allowable for intra-service calls and regional DB reads.</td></tr>
+              <tr><td>US East ↔ EU West RTT</td><td>~80–90 ms</td><td>Cross-region synchronous writes are expensive; prefer local writes/async replication.</td></tr>
+              <tr><td>US East ↔ APAC RTT</td><td>~140–200 ms</td><td>Synchronous global consensus is felt directly by users; edge caching/active-active reads matter.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          A <strong>10 ms p99</strong> target leaves room for at most one or two network round-trips, which is why
+          edge/CDN caching and an in-process L1 layer are required.
+        </p>
+      </section>
+
+      <nav class="pager" aria-label="Concept navigation">
+        <a href="core-pillars.html">
+          <span class="pager-label">&larr; Previous</span>
+          <span class="pager-title">Core Pillars</span>
+        </a>
+        <a class="next" href="back-of-envelope-math.html">
+          <span class="pager-label">Next &rarr;</span>
+          <span class="pager-title">Back-of-Envelope Math</span>
+        </a>
+      </nav>
+    </main>
+  </div>
+  <script src="../assets/app.js"></script>
+</body>
+</html>

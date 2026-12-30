@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Core Pillars — System Design Notes</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+</head>
+<body class="utility-dashboard">
+  <header class="topbar">
+    <div class="progress-bar" id="progressBar"></div>
+    <div class="topbar-inner">
+      <div class="breadcrumbs">
+        <a href="../index.html"><strong>System Design Notes</strong></a>
+        <span>/</span>
+        <span>Concepts</span>
+        <span>/</span>
+        <strong>Core Pillars</strong>
+      </div>
+      <div class="topbar-actions">
+        <a class="btn" href="../index.html">Home</a>
+        <button class="btn" id="themeToggle" type="button">Dark mode</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="sidebar-box">
+        <nav class="phase-nav" aria-label="Concepts">
+          <p class="sidebar-title">Concepts</p>
+          <a href="what-is-system-design.html"><span>What Is System Design?</span><span class="pnum">01</span></a>
+          <a class="current" href="core-pillars.html"><span>Core Pillars</span><span class="pnum">02</span></a>
+          <a href="latency-numbers.html"><span>Latency Numbers</span><span class="pnum">03</span></a>
+          <a href="back-of-envelope-math.html"><span>Back-of-Envelope Math</span><span class="pnum">04</span></a>
+          <a href="../md-viewer.html?file=concepts/load_balancer.md"><span>Load Balancer</span><span class="pnum">MD</span></a>
+          <a href="../md-viewer.html?file=concepts/monolithic_vs_microservices.md"><span>Monolithic vs. Microservices</span><span class="pnum">MD</span></a>
+        </nav>
+      </div>
+    </aside>
+
+    <main class="article">
+      <div class="wiki-header">
+        <span class="badge">Concepts · 02</span>
+        <h1>Core Pillars</h1>
+        <p class="lead">Scale, caching, storage, async messaging, consistency, reliability, observability, and security.</p>
+      </div>
+
+      <section id="pillars">
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Pillar</th>
+                <th>Core Question</th>
+                <th>Key Concepts</th>
+                <th>Common Failure Mode</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Scalability</strong></td>
+                <td>How does the system grow with load and data?</td>
+                <td>Stateless services, horizontal scaling, load balancers, partition/shard keys, consistent hashing, pre-computation</td>
+                <td>Hot shard / single hot key; stateful servers blocking horizontal scale</td>
+              </tr>
+              <tr>
+                <td><strong>Caching</strong></td>
+                <td>How do we avoid recomputing or re-reading the same data?</td>
+                <td>CDN edge, L1/L2 caches, cache-aside vs write-through, TTL + jitter, LRU/TinyLFU, negative caching, invalidation</td>
+                <td>Cache stampede, penetration, stale data after writes, unbounded invalidation fan-out</td>
+              </tr>
+              <tr>
+                <td><strong>Storage &amp; Databases</strong></td>
+                <td>Which store fits the access pattern and consistency needs?</td>
+                <td>SQL vs NoSQL, B-Tree vs LSM, replication (leader/follower, quorum), sharding, secondary indexes, TTL</td>
+                <td>Using one store for all patterns; cross-shard scatter-gather on hot paths</td>
+              </tr>
+              <tr>
+                <td><strong>Messaging &amp; Async</strong></td>
+                <td>What can happen off the request path?</td>
+                <td>Queues, pub/sub, Kafka log semantics, at-least-once + idempotency, backpressure, DLQ, outbox</td>
+                <td>Coupling request latency to broker availability; unbounded consumer lag</td>
+              </tr>
+              <tr>
+                <td><strong>Consistency &amp; Correctness</strong></td>
+                <td>What guarantees does the user observe?</td>
+                <td>CAP / PACELC, ACID vs BASE, strong vs eventual, read-your-writes, idempotency keys, conflict resolution</td>
+                <td>Assuming strong consistency from an eventually consistent store; double writes</td>
+              </tr>
+              <tr>
+                <td><strong>Reliability</strong></td>
+                <td>What happens when a dependency fails?</td>
+                <td>Timeouts, retries + backoff + jitter, circuit breakers, bulkheads, health checks, graceful degradation, chaos testing</td>
+                <td>Retry storms, cascading failure, no fallback for critical path dependencies</td>
+              </tr>
+              <tr>
+                <td><strong>Observability</strong></td>
+                <td>How do you know it is healthy or broken?</td>
+                <td>RED/USE metrics, p50/p95/p99 latency, structured logs, tracing, SLOs, alerting on symptoms</td>
+                <td>Measuring averages instead of tails; alerting on causes instead of user impact</td>
+              </tr>
+              <tr>
+                <td><strong>Security</strong></td>
+                <td>How do you prevent abuse and protect users?</td>
+                <td>Input validation, authN/authZ, rate limiting, SSRF/XSS defenses, secrets management, least privilege, threat feeds</td>
+                <td>Trusting client input for URLs/IDs; missing egress controls in fetchers</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <nav class="pager" aria-label="Concept navigation">
+        <a href="what-is-system-design.html">
+          <span class="pager-label">&larr; Previous</span>
+          <span class="pager-title">What Is System Design?</span>
+        </a>
+        <a class="next" href="latency-numbers.html">
+          <span class="pager-label">Next &rarr;</span>
+          <span class="pager-title">Latency Numbers</span>
+        </a>
+      </nav>
+    </main>
+  </div>
+  <script src="../assets/app.js"></script>
+</body>
+</html>

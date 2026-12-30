@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Back-of-Envelope Math — System Design Notes</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+</head>
+<body class="utility-dashboard">
+  <header class="topbar">
+    <div class="progress-bar" id="progressBar"></div>
+    <div class="topbar-inner">
+      <div class="breadcrumbs">
+        <a href="../index.html"><strong>System Design Notes</strong></a>
+        <span>/</span>
+        <span>Concepts</span>
+        <span>/</span>
+        <strong>Back-of-Envelope Math</strong>
+      </div>
+      <div class="topbar-actions">
+        <a class="btn" href="../index.html">Home</a>
+        <button class="btn" id="themeToggle" type="button">Dark mode</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="sidebar-box">
+        <nav class="phase-nav" aria-label="Concepts">
+          <p class="sidebar-title">Concepts</p>
+          <a href="what-is-system-design.html"><span>What Is System Design?</span><span class="pnum">01</span></a>
+          <a href="core-pillars.html"><span>Core Pillars</span><span class="pnum">02</span></a>
+          <a href="latency-numbers.html"><span>Latency Numbers</span><span class="pnum">03</span></a>
+          <a class="current" href="back-of-envelope-math.html"><span>Back-of-Envelope Math</span><span class="pnum">04</span></a>
+          <a href="../md-viewer.html?file=concepts/load_balancer.md"><span>Load Balancer</span><span class="pnum">MD</span></a>
+          <a href="../md-viewer.html?file=concepts/monolithic_vs_microservices.md"><span>Monolithic vs. Microservices</span><span class="pnum">MD</span></a>
+        </nav>
+      </div>
+    </aside>
+
+    <main class="article">
+      <div class="wiki-header">
+        <span class="badge">Concepts · 04</span>
+        <h1>Back-of-Envelope Math</h1>
+        <p class="lead">Quick formulas for QPS, storage, bandwidth, and cache working-set sizing.</p>
+      </div>
+
+      <section id="estimation">
+        <pre><code>QPS (write)   = daily active users × actions per user / 86,400
+Read QPS      ≈ write QPS × read:write ratio      (e.g., 99:1)
+Peak QPS      ≈ 2–3× average QPS
+Storage/day   = writes/s × 86,400 × bytes/record
+Storage/year  = storage/day × 365
+Bandwidth     = QPS × response bytes
+Cache size    = working-set fraction (Zipf) × total data
+
+Quick approximations:
+  86,400 sec/day    ≈ 100,000
+  1 million seconds ≈ 11.5 days
+  1 billion seconds ≈ 31.7 years</code></pre>
+        <div class="callout">
+          <strong class="callout-title">Estimation Habit</strong>
+          Estimate early and state assumptions explicitly to size DB capacity, cache memory, shard count, and whether a
+          synchronous cross-region call fits the latency budget.
+        </div>
+      </section>
+
+      <nav class="pager" aria-label="Concept navigation">
+        <a href="latency-numbers.html">
+          <span class="pager-label">&larr; Previous</span>
+          <span class="pager-title">Latency Numbers</span>
+        </a>
+        <a class="next" href="../md-viewer.html?file=concepts/load_balancer.md">
+          <span class="pager-label">Next &rarr;</span>
+          <span class="pager-title">Load Balancer</span>
+        </a>
+      </nav>
+    </main>
+  </div>
+  <script src="../assets/app.js"></script>
+</body>
+</html>
