@@ -209,6 +209,9 @@
               <li>Asks <strong>Authoritative NS</strong> &rarr; gets <code>93.184.216.34</code> + <code>TTL</code>.</li>
               <li>Caches the result for <code>TTL</code> seconds and returns the IP to your device.</li>
             </ol>
+            <blockquote>
+              "Root (.) is the top-level directory of the entire internet's DNS: a small global cluster of 13 root server addresses that only answers one question: 'Which TLD server handles .com, .org, .in, etc.?' so recursive resolvers know where to go next."
+            </blockquote>
             <h3>2. Why It Matters in System Design</h3>
             <ul>
               <li><strong>Shared caching shield:</strong> Millions of users share one ISP/public resolver cache, so most lookups never hit your authoritative servers.</li>
