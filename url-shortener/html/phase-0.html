@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="../../assets/style.css" />
 </head>
 
-<body>
+<body class="utility-dashboard">
 
   <header class="topbar">
     <div class="progress-bar" id="progressBar"></div>
@@ -22,6 +22,7 @@
         <span class="badge">Foundations</span>
       </div>
       <div class="topbar-actions">
+        <a class="btn" href="../../index.html">Home</a>
         <button class="btn" id="themeToggle" type="button">Dark mode</button>
       </div>
     </div>
@@ -139,7 +140,7 @@
         </aside>
 
         <p>
-          Reads outnumber writes by 100:1, a single hot link can absorb most traffic, and redirects must stay fast while
+          Reads outnumber writes by <mark>100:1</mark>, a single hot link can absorb most traffic, and redirects must stay fast while
           writes stay idempotent under retries. Phase 0 sets the traffic, storage, and latency constraints that later
           phases build on; getting the order of magnitude right decides whether the design needs one database or twenty.
         </p>
@@ -281,7 +282,7 @@
           </table>
         </div>
         <p>
-          <strong>SLO (Service Level Objective):</strong> The internal reliability target for a metric (for example,
+          <strong><mark class="term-trigger" tabindex="0" role="button" data-term="slo">SLO (Service Level Objective)</mark>:</strong> The internal reliability target for a metric (for example,
           99.99% redirect availability or p99 &lt; 10 ms), used to track the error budget and catch issues before
           breaching an external SLA.
         </p>
@@ -333,7 +334,7 @@
           </table>
         </div>
         <p>
-          <strong>SLA (Service Level Agreement):</strong> The external uptime contract with users or customers, usually
+          <strong><mark class="term-trigger" tabindex="0" role="button" data-term="sla">SLA (Service Level Agreement)</mark>:</strong> The external uptime contract with users or customers, usually
           looser than the internal SLO to leave a safety buffer before penalties apply.
         </p>
         <p>
@@ -386,13 +387,13 @@
           </table>
         </div>
         <p>
-          <strong>What p99 means:</strong> 99% of requests complete faster than the target (for example, under 10 ms),
+          <strong><mark class="term-trigger" tabindex="0" role="button" data-term="p99">What p99 means</mark>:</strong> 99% of requests complete faster than the target (for example, under 10 ms),
           while the slowest 1% (tail latency) may take longer. Using p99 instead of average latency prevents slow cache
           misses or GC pauses from hiding behind a fast mean.
         </p>
         <div class="callout callout-danger">
           <strong class="callout-title">A Database-Backed Redirect Cannot Meet p99 &lt; 10 ms at Scale</strong>
-          At ~11,600 peak reads/s and 5 ms per DB query, Little's Law implies ~58 concurrent queries, and p99 tail
+          At ~11,600 peak reads/s and 5 ms per DB query, <mark class="term-trigger" tabindex="0" role="button" data-term="littles-law">Little's Law</mark> implies ~58 concurrent queries, and p99 tail
           latency on a shared database is much worse than the average. Meeting 10 ms requires serving hits from
           edge/L1/L2 caches and keeping the database on the miss path.
         </div>
@@ -567,10 +568,10 @@ Location: https://short.ly/launch26</code></pre>
 
         <h3 id="status-codes">4.2 Status Code Semantics</h3>
         <ul>
-          <li><code>200 OK</code>: Safe replay of a request with a matching <code>Idempotency-Key</code> (no duplicate
+          <li><code>200 OK</code>: Safe replay of a request with a matching <mark class="term-trigger" tabindex="0" role="button" data-term="idempotency"><code>Idempotency-Key</code></mark> (no duplicate
             created).</li>
           <li><code>201 Created</code>: New record persisted and replicated.</li>
-          <li><code>302 Found</code>: Active link; use <code>302</code> (not <code>301</code>) so clicks stay countable
+          <li><code>302 Found</code>: Active link; <mark class="term-trigger" tabindex="0" role="button" data-term="302-vs-301">use <code>302</code> (not <code>301</code>)</mark> so clicks stay countable
             and takedowns propagate.</li>
           <li><code>400 Bad Request</code>: Malformed URL or disallowed scheme.</li>
           <li><code>404 Not Found</code>: Code never existed.</li>
@@ -718,8 +719,119 @@ Location: https://short.ly/launch26</code></pre>
     </main>
   </div>
 
+  <div class="drawer-backdrop" id="drawerBackdrop"></div>
+  <aside class="detail-drawer" id="detailDrawer" aria-hidden="true" aria-labelledby="drawerTitle">
+    <div class="detail-drawer-header">
+      <h2 class="detail-drawer-title" id="drawerTitle">Details</h2>
+      <button class="btn" id="drawerClose" type="button" aria-label="Close details">Close &times;</button>
+    </div>
+    <div class="detail-drawer-body" id="drawerBody"></div>
+  </aside>
+
   <script src="../../assets/app.js"></script>
   <script src="../../assets/phase-0.js"></script>
+  <script>
+    (function () {
+      const DETAILS = {
+        "slo": {
+          title: "SLO (Service Level Objective)",
+          html: `
+            <blockquote>Internal reliability target your engineering team sets for a metric (SLI), such as 99.99% availability or p99 &lt; 10 ms.</blockquote>
+            <ul>
+              <li><strong>Error budget:</strong> At 99.99%, you get ~4m 23s of allowed downtime per month.</li>
+              <li><strong>Actionable trigger:</strong> Burning through the error budget pauses risky feature launches in favor of reliability work.</li>
+            </ul>
+          `
+        },
+        "sla": {
+          title: "SLA (Service Level Agreement)",
+          html: `
+            <blockquote>External contract with customers specifying uptime guarantees and penalties/credits if breached.</blockquote>
+            <ul>
+              <li>Always set your <strong>SLA</strong> looser than your internal <strong>SLO</strong> (e.g., 99.9% SLA vs. 99.99% SLO) so internal alerts fire before a contract breach.</li>
+            </ul>
+          `
+        },
+        "p99": {
+          title: "p99 Tail Latency",
+          html: `
+            <p>99th percentile latency: 99 out of 100 requests finish faster than this threshold, while the slowest 1% exceed it.</p>
+            <ul>
+              <li><strong>Why not averages?</strong> At 11,600 reads/s, 1% equals ~116 slow requests every second—enough to degrade perceived speed for heavy users.</li>
+            </ul>
+          `
+        },
+        "littles-law": {
+          title: "Little's Law (L = λ × W)",
+          html: `
+            <blockquote>Concurrent in-flight requests (L) = Arrival rate (λ, QPS) × Average latency (W, seconds).</blockquote>
+            <ul>
+              <li>At 11,600 peak reads/s and 5 ms DB latency: <code>11,600 × 0.005 = 58</code> concurrent DB queries on average.</li>
+              <li>If DB latency spikes to 100 ms during a lock/GC pause, concurrency jumps to <strong>1,160</strong>—exhausting connection pools fast.</li>
+            </ul>
+          `
+        },
+        "idempotency": {
+          title: "Idempotency-Key",
+          html: `
+            <p>A client-generated UUID sent in the <code>Idempotency-Key</code> header on write requests (<code>POST /v1/urls</code>).</p>
+            <ul>
+              <li>If a network timeout causes the client to retry, the server finds the existing record for that key and returns <code>200 OK</code> with the same short code instead of creating a duplicate.</li>
+            </ul>
+          `
+        },
+        "302-vs-301": {
+          title: "302 Found vs. 301 Moved Permanently",
+          html: `
+            <ul>
+              <li><strong>301 (Permanent):</strong> Browsers cache the redirect indefinitely on disk, bypassing your servers—you lose click analytics and cannot quickly revoke an abusive link.</li>
+              <li><strong>302 (Found / Temporary):</strong> Browsers re-check the shortener (or edge CDN with short <code>s-maxage</code>), keeping click counts accurate and takedowns fast.</li>
+            </ul>
+          `
+        }
+      };
+
+      const drawer = document.getElementById("detailDrawer");
+      const backdrop = document.getElementById("drawerBackdrop");
+      const titleEl = document.getElementById("drawerTitle");
+      const bodyEl = document.getElementById("drawerBody");
+      const closeBtn = document.getElementById("drawerClose");
+
+      function openDrawer(termKey) {
+        const data = DETAILS[termKey];
+        if (!data) return;
+        titleEl.textContent = data.title;
+        bodyEl.innerHTML = data.html;
+        drawer.classList.add("open");
+        backdrop.classList.add("open");
+        drawer.setAttribute("aria-hidden", "false");
+      }
+
+      function closeDrawer() {
+        drawer.classList.remove("open");
+        backdrop.classList.remove("open");
+        drawer.setAttribute("aria-hidden", "true");
+      }
+
+      document.querySelectorAll(".term-trigger").forEach(function (el) {
+        el.addEventListener("click", function () {
+          openDrawer(el.getAttribute("data-term"));
+        });
+        el.addEventListener("keydown", function (e) {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            openDrawer(el.getAttribute("data-term"));
+          }
+        });
+      });
+
+      closeBtn.addEventListener("click", closeDrawer);
+      backdrop.addEventListener("click", closeDrawer);
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") closeDrawer();
+      });
+    })();
+  </script>
 </body>
 
 </html>
