@@ -34,7 +34,7 @@
           <li><a href="#how-it-works">2. Hit vs. Miss Flow</a></li>
           <li><a href="#push-vs-pull">3. Push vs. Pull CDN</a></li>
           <li><a href="#content-types">4. Types of CDN Content</a></li>
-          <li><a href="#caching">5. Cache Headers &amp; Invalidation</a></li>
+          <li><a href="#caching">5. CDN Caching Strategies</a></li>
           <li><a href="#tradeoffs">6. Trade-Offs &amp; Edge Security</a></li>
           <li><a href="#checkpoint">7. Checkpoint (Self-Test)</a></li>
         </ul>
@@ -178,11 +178,14 @@
       </section>
 
       <section id="caching">
-        <h2>5. Cache Headers, Invalidation &amp; Origin Shield</h2>
+        <h2>5. CDN Caching Strategies &amp; Invalidation</h2>
         <ul>
-          <li><strong><mark class="term-trigger" tabindex="0" role="button" data-term="cache-control"><code>Cache-Control</code></mark>:</strong> Controls who can cache and for how long (<code>public</code>, <code>private</code>, <code>max-age</code> for browsers, <code>s-maxage</code> for shared CDN caches, <code>stale-while-revalidate</code>).</li>
-          <li><strong><mark class="term-trigger" tabindex="0" role="button" data-term="invalidation">Cache Invalidation</mark>:</strong> Prefer <mark>versioned URLs (cache busting)</mark> like <code>app.a1b2c3.js</code> with long TTLs over manual purge APIs; reserve purge APIs for urgent takedowns (such as blocking a malicious short link).</li>
-          <li><strong>Origin Shield:</strong> An intermediate caching tier between global Edge POPs and your origin. If 50 POPs miss on the same object, they coalesce into 1 request to the origin instead of 50.</li>
+          <li><strong><mark class="term-trigger" tabindex="0" role="button" data-term="cache-control"><code>Cache-Control</code></mark> (TTL-Based):</strong> Controls who caches and for how long (<code>public</code>, <code>private</code>, <code>max-age</code> for browsers, <code>s-maxage</code> for shared CDN caches).</li>
+          <li><strong>Stale-While-Revalidate &amp; Stale-If-Error:</strong> Serve an expired edge copy immediately while refreshing asynchronously in the background (<code>stale-while-revalidate=60</code>), or keep serving stale if the origin returns 5xx (<code>stale-if-error=300</code>).</li>
+          <li><strong>Cache Keys &amp; <code>Vary</code>:</strong> Cache hit rate depends on normalizing keys (strip tracking query params like <code>?utm_source=...</code>, and use <code>Vary: Accept-Encoding</code> instead of <code>Vary: User-Agent</code> so the cache does not fragment).</li>
+          <li><strong>Request Coalescing &amp; <mark class="term-trigger" tabindex="0" role="button" data-term="origin-shield">Origin Shield</mark>:</strong> Collapse simultaneous cache misses for the same key at the POP and Origin Shield so 50 misses trigger 1 origin fetch instead of 50.</li>
+          <li><strong>Negative Caching:</strong> Cache <code>404</code> / <code>410</code> responses briefly (for example, 10–30s) so bot scans for nonexistent URLs do not overwhelm your origin DB.</li>
+          <li><strong><mark class="term-trigger" tabindex="0" role="button" data-term="invalidation">Cache Invalidation &amp; Tag Purge</mark>:</strong> Prefer <mark>versioned URLs (cache busting)</mark> like <code>app.a1b2c3.js</code> with long TTLs over manual purges; use purge-by-tag (<code>Cache-Tag</code> / <code>Surrogate-Key</code>) or URL purge for urgent takedowns.</li>
         </ul>
       </section>
 
