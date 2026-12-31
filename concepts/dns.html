@@ -77,7 +77,7 @@
           <mark>caches answers at every <span class="term-popover" tabindex="0">hop<span class="term-popover-box"><strong>Hop:</strong> One step from one machine/server to the next (Browser &rarr; OS &rarr; Router/Resolver). Each hop caches DNS answers so most lookups stop early.</span></span></mark>.
         </p>
         <ul>
-          <li><strong>Domain (Root Apex):</strong> The registered base name you own (e.g., <code>example.com</code>).</li>
+          <li><strong>Domain (<span class="term-popover" tabindex="0">Root Apex<span class="term-popover-box"><strong>Root Apex (Zone Apex):</strong> The bare domain without any subdomain prefix (<code>example.com</code> rather than <code>www.example.com</code>).</span></span>):</strong> The registered base name you own (e.g., <code>example.com</code>).</li>
           <li><strong>Subdomain:</strong> A prefix under your domain used to separate services or environments (e.g., <code>api.example.com</code>, <code>www.example.com</code>, <code>staging.example.com</code>).</li>
           <li><strong>FQDN (Fully Qualified Domain Name):</strong> The complete, unambiguous domain path ending with the <mark>root dot</mark> (<code>api.example.com.</code>), read right-to-left during DNS resolution: <code>.</code> (root) &rarr; <code>com</code> (TLD) &rarr; <code>example</code> (domain) &rarr; <code>api</code> (subdomain).</li>
         </ul>
@@ -152,12 +152,12 @@
               <tr>
                 <td><code>TXT</code></td>
                 <td>Arbitrary text string</td>
-                <td>Domain ownership verification, SPF, DKIM, DMARC.</td>
+                <td>Domain ownership verification, <span class="term-popover" tabindex="0">SPF, DKIM, DMARC<span class="term-popover-box"><strong>Email Auth Records:</strong> TXT records that prove which mail servers are authorized to send email for your domain and prevent spoofing.</span></span>.</td>
               </tr>
               <tr>
                 <td><code>SOA</code> (Start of Authority)</td>
                 <td>Zone metadata (primary NS, admin email, serial, timers)</td>
-                <td>Marks the authoritative source for a DNS zone and sets the <mark>negative caching TTL</mark> (how long resolvers cache <code>NXDOMAIN</code>).</td>
+                <td>Marks the authoritative source for a DNS zone and sets the <mark>negative caching TTL</mark> (how long resolvers cache <span class="term-popover" tabindex="0"><code>NXDOMAIN</code><span class="term-popover-box"><strong>NXDOMAIN:</strong> "Non-Existent Domain" — DNS response code meaning the requested domain name does not exist.</span></span>).</td>
               </tr>
             </tbody>
           </table>
@@ -200,7 +200,7 @@
           <li><strong>Weighted Routing:</strong> Splits traffic by percentage (for example, 90% to v1 and 10% to v2) for canary releases or gradual regional migrations.</li>
           <li><strong>GeoDNS / Geographic Routing:</strong> Authoritative DNS (Route 53, Cloudflare) returns the IP of the <mark>nearest regional data center</mark> based on the requester's country or continent.</li>
           <li><strong>Latency-Based Routing:</strong> Measures real network RTT from user regions to your data centers and routes queries to the lowest-latency region.</li>
-          <li><strong>Anycast DNS:</strong> Root servers and major DNS providers advertise the <mark>same IP from dozens of global POPs</mark> via BGP so queries automatically reach the nearest healthy node.</li>
+          <li><strong>Anycast DNS:</strong> Root servers and major DNS providers advertise the <mark>same IP from dozens of global <span class="term-popover" tabindex="0">POPs<span class="term-popover-box"><strong>POP (Point of Presence):</strong> A regional edge data center located close to users to reduce network latency.</span></span></mark> via <span class="term-popover" tabindex="0">BGP<span class="term-popover-box"><strong>BGP (Border Gateway Protocol):</strong> The internet's routing protocol that steers packets to the nearest healthy network path.</span></span> so queries automatically reach the nearest healthy node.</li>
         </ul>
 
         <h3>5.2 Multi-Region High Availability</h3>
@@ -226,7 +226,7 @@
 
         <h3>6.2 Microservices &amp; Kubernetes DNS</h3>
         <ul>
-          <li><strong>Internal Service Discovery:</strong> Inside Kubernetes, <strong>CoreDNS</strong> resolves service names like <code>orders.prod.svc.cluster.local</code> to a stable ClusterIP so pods find each other without hardcoded IPs.</li>
+          <li><strong>Internal Service Discovery:</strong> Inside Kubernetes, <strong>CoreDNS</strong> resolves service names like <code>orders.prod.svc.cluster.local</code> to a stable <span class="term-popover" tabindex="0">ClusterIP<span class="term-popover-box"><strong>ClusterIP:</strong> An internal virtual IP in Kubernetes that load-balances traffic across all healthy pods behind a Service.</span></span> so pods find each other without hardcoded IPs.</li>
           <li><strong>Headless Services (<code>clusterIP: None</code>):</strong> CoreDNS returns individual Pod IPs directly instead of a single virtual IP, useful for stateful sets (Kafka, Cassandra) where clients connect to specific peers.</li>
         </ul>
       </section>
