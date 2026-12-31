@@ -719,12 +719,12 @@ ipconfig /flushdns</code></pre>
             <h3>Unicast vs. Anycast</h3>
             <ul>
               <li><strong>Unicast (normal IP):</strong> 1 IP = 1 server in 1 city. Everyone worldwide travels to that single location.</li>
-              <li><strong>Anycast:</strong> 1 IP (like Cloudflare <code>1.1.1.1</code> or each of the 13 Root DNS IPs) is advertised by hundreds of servers globally using <strong>BGP</strong>. Routers automatically send your packet to the closest healthy server.</li>
+              <li><strong>Anycast:</strong> 1 IP (like Cloudflare <code>1.1.1.1</code> or each of the 13 Root DNS IPs) is advertised by hundreds of servers globally using <strong><span class="term-popover" tabindex="0">BGP (Border Gateway Protocol)<span class="term-popover-box"><strong>BGP:</strong> The internet's routing protocol that lets networks announce IP prefixes and steer packets to the shortest healthy path.</span></span></strong>. Routers automatically send your packet to the closest healthy server.</li>
             </ul>
             <h3>Why It Matters in System Design</h3>
             <ul>
               <li><strong>Low latency:</strong> A user in Mumbai hits the nearest local POP (~5 ms) instead of crossing an ocean (~180 ms).</li>
-              <li><strong>Automatic failover:</strong> If one POP goes down, it stops advertising that IP and BGP shifts traffic to the next-nearest POP with zero DNS TTL wait.</li>
+              <li><strong>Automatic failover:</strong> If one POP goes down, it stops advertising that IP and BGP (Border Gateway Protocol) shifts traffic to the next-nearest POP with zero DNS TTL wait.</li>
               <li><strong>DDoS absorption:</strong> Attack traffic is spread across dozens of global data centers instead of hitting one machine.</li>
             </ul>
           `
