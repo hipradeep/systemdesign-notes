@@ -235,15 +235,54 @@
             </tbody>
           </table>
         </div>
+        <pre><code>Hit Ratio = (Cache Hits / Total Requests) × 100
+Example: 90,000 hits / 100,000 requests = 90% (only 10% reach origin)</code></pre>
+        <ul>
+          <li><strong>Cache Stampede Protection:</strong> When a popular cached object expires and thousands of requests miss simultaneously, prevent origin spikes using <strong>request coalescing</strong> (single-flight), <strong>stale-while-revalidate</strong>, <strong>probabilistic early refresh</strong>, or <strong>TTL jitter</strong>.</li>
+        </ul>
       </section>
 
       <section id="tradeoffs">
-        <h2>6. System Design Trade-Offs &amp; Edge Logic</h2>
+        <h2>6. Advanced CDN, Edge Computing &amp; DNS Integration</h2>
         <ul>
-          <li><strong><mark class="term-trigger" tabindex="0" role="button" data-term="edge-functions">Edge Functions / KV</mark>:</strong> Run lightweight code at the edge (Cloudflare Workers, Lambda@Edge) for A/B testing, auth token checks, or serving URL shortener <code>302</code> redirects in &lt; 10 ms.</li>
-          <li><strong>Dynamic vs. Static:</strong> Never cache personalized or sensitive responses (<code>Cache-Control: private, no-store</code>) unless keyed safely by auth/vary headers.</li>
+          <li><strong><mark class="term-trigger" tabindex="0" role="button" data-term="edge-functions">Edge Functions / KV</mark>:</strong> Run lightweight code at the edge (Cloudflare Workers, Lambda@Edge) for auth token verification, image resizing, bot detection, rate limiting, A/B testing, or serving URL shortener <code>302</code> redirects in &lt; 10 ms.</li>
+          <li><strong>Multi-CDN Architecture:</strong> Using multiple CDN providers (e.g., Cloudflare + CloudFront) gives provider redundancy, better regional coverage, and outage protection, at the cost of routing complexity, cache sync, and cross-provider invalidation.</li>
+          <li><strong>DNS + CDN Integration:</strong> Your domain uses a <code>CNAME</code> (or <code>ALIAS</code>) pointing to the CDN's hostname. DNS + Anycast routing direct the user to a nearby Edge POP (though final POP selection also depends on network topology and BGP).</li>
           <li><strong>Analytics blind spots:</strong> When a CDN caches a <code>302</code> redirect or page, origin servers do not see those hits, so emit async edge logs or use <code>max-age=0, s-maxage=...</code> with edge telemetry.</li>
         </ul>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Dimension</th>
+                <th>CDN</th>
+                <th>Edge Computing</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Primary role</strong></td>
+                <td>Delivers cached content</td>
+                <td>Executes lightweight application logic</td>
+              </tr>
+              <tr>
+                <td><strong>Orientation</strong></td>
+                <td>Cache-oriented</td>
+                <td>Compute-oriented</td>
+              </tr>
+              <tr>
+                <td><strong>Offloads</strong></td>
+                <td>Origin bandwidth and static reads</td>
+                <td>Central compute servers</td>
+              </tr>
+              <tr>
+                <td><strong>Examples</strong></td>
+                <td>Images, video segments, CSS, JS</td>
+                <td>Auth checks, routing, filtering, A/B tests, image resizing</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </section>
 
       <section id="checkpoint">
@@ -255,7 +294,7 @@
             <summary>Reveal answer</summary>
             <div class="qa-answer">
               Use a <strong>Pull CDN</strong> for most web apps and dynamic sites where assets are small and traffic follows
-              a long-tail distribution—only popular items stay cached at the edge, saving storage and management effort.
+              a long-tail distribution: only popular items stay cached at the edge, saving storage and management effort.
             </div>
           </details>
         </div>
@@ -290,6 +329,65 @@
             <div class="qa-answer">
               Use <code>Cache-Control: public, max-age=0, s-maxage=60</code>. Browsers check the edge on every request
               (so takedowns or updates take effect within 60s), while the CDN absorbs the traffic.
+            </div>
+          </details>
+        </div>
+
+        <div class="qa-item">
+          <strong>5. CDN vs. Reverse Proxy:</strong> What is the difference between a CDN and a single reverse proxy?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              A reverse proxy (like NGINX or an ALB) typically runs inside one region in front of your origin servers. A
+              CDN is a globally distributed network of Edge POPs across dozens of countries that brings caching, TLS
+              termination, and WAF closer to users worldwide.
+            </div>
+          </details>
+        </div>
+
+        <div class="qa-item">
+          <strong>6. Nearest Edge Selection:</strong> How does a CDN route a user to the nearest Edge POP?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              Via <strong>GeoDNS / latency-based DNS</strong> (returning the IP of a nearby regional POP) and/or
+              <strong>Anycast BGP</strong> (advertising the same IP from all POPs so internet routers deliver packets to
+              the topologically closest healthy POP).
+            </div>
+          </details>
+        </div>
+
+        <div class="qa-item">
+          <strong>7. Cache Stampede:</strong> What is a cache stampede and how do you prevent it?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              When a hot cached object expires and thousands of concurrent requests miss and hit the origin at once.
+              Prevent it with <strong>request coalescing</strong> (single-flight), <code>stale-while-revalidate</code>,
+              <strong>Origin Shield</strong>, probabilistic early refresh, and TTL jitter.
+            </div>
+          </details>
+        </div>
+
+        <div class="qa-item">
+          <strong>8. CDN Failover:</strong> How would you handle a major CDN provider outage?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              Use a <strong>Multi-CDN architecture</strong> with health-checked DNS failover (or weighted/latency DNS
+              routing) so traffic shifts automatically to a secondary CDN provider if the primary provider degrades.
+            </div>
+          </details>
+        </div>
+
+        <div class="qa-item">
+          <strong>9. Video Streaming CDN:</strong> How does a CDN power globally distributed video streaming (like Netflix or YouTube)?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              Videos are split into small immutable segments (HLS/DASH) and pushed or pulled into regional Edge POPs
+              (and ISP-embedded cache appliances for popular titles). Because segments are immutable and shared across
+              millions of viewers, cache hit ratios stay above 90% and origin bandwidth stays low.
             </div>
           </details>
         </div>
