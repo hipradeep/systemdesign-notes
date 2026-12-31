@@ -1478,11 +1478,11 @@ body.utility-dashboard .copy-btn {
   cursor: help;
 }
 .term-popover-box {
-  position: absolute;
-  left: 50%;
-  top: calc(100% + 6px);
-  transform: translateX(-50%);
-  width: min(300px, 80vw);
+  display: none;
+}
+.floating-popover {
+  position: fixed;
+  width: min(300px, 86vw);
   padding: 8px 10px;
   background: var(--bg);
   color: var(--text);
@@ -1491,14 +1491,12 @@ body.utility-dashboard .copy-btn {
   font-size: 12.5px;
   line-height: 1.5;
   font-weight: 400;
-  z-index: 55;
+  z-index: 90;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.14s ease;
+  transition: opacity 0.12s ease;
 }
-.term-popover:hover .term-popover-box,
-.term-popover:focus .term-popover-box,
-.term-popover:focus-within .term-popover-box {
+.floating-popover.open {
   opacity: 1;
   pointer-events: auto;
 }

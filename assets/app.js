@@ -193,3 +193,73 @@
     }
   });
 })();
+
+// Fixed-position floating popover for .term-popover (avoids table-wrap clipping)
+(function () {
+  var pop = document.createElement("div");
+  pop.className = "floating-popover";
+  pop.id = "floatingPopover";
+  pop.setAttribute("role", "tooltip");
+  document.body.appendChild(pop);
+
+  var activeTrigger = null;
+
+  function showPopover(trigger) {
+    var box = trigger.querySelector(".term-popover-box");
+    if (!box) return;
+    activeTrigger = trigger;
+    pop.innerHTML = box.innerHTML;
+    pop.classList.add("open");
+
+    var rect = trigger.getBoundingClientRect();
+    var popRect = pop.getBoundingClientRect();
+    var left = rect.left + rect.width / 2 - popRect.width / 2;
+    left = Math.max(12, Math.min(left, window.innerWidth - popRect.width - 12));
+
+    var top = rect.bottom + 8;
+    if (top + popRect.height > window.innerHeight - 12) {
+      top = Math.max(12, rect.top - popRect.height - 8);
+    }
+    pop.style.left = left + "px";
+    pop.style.top = top + "px";
+  }
+
+  function hidePopover() {
+    activeTrigger = null;
+    pop.classList.remove("open");
+  }
+
+  document.addEventListener("mouseover", function (e) {
+    var t = e.target.closest(".term-popover");
+    if (t) showPopover(t);
+  });
+  document.addEventListener("mouseout", function (e) {
+    var t = e.target.closest(".term-popover");
+    if (t && (!e.relatedTarget || !t.contains(e.relatedTarget))) {
+      hidePopover();
+    }
+  });
+  document.addEventListener("focusin", function (e) {
+    var t = e.target.closest(".term-popover");
+    if (t) showPopover(t);
+  });
+  document.addEventListener("focusout", function (e) {
+    var t = e.target.closest(".term-popover");
+    if (t && (!e.relatedTarget || !t.contains(e.relatedTarget))) {
+      hidePopover();
+    }
+  });
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest(".term-popover");
+    if (t) {
+      if (activeTrigger === t && pop.classList.contains("open")) {
+        hidePopover();
+      } else {
+        showPopover(t);
+      }
+    } else if (!e.target.closest("#floatingPopover")) {
+      hidePopover();
+    }
+  });
+  window.addEventListener("scroll", hidePopover, { passive: true });
+})();
