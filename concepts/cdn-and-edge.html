@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CDN &amp; Edge - System Design Notes</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+</head>
+<body class="utility-dashboard">
+  <header class="topbar">
+    <div class="progress-bar" id="progressBar"></div>
+    <div class="topbar-inner">
+      <div class="breadcrumbs">
+        <a href="../index.html"><strong>System Design Notes</strong></a>
+        <span>/</span>
+        <span>Components</span>
+        <span>/</span>
+        <strong>CDN &amp; Edge</strong>
+      </div>
+      <div class="topbar-actions">
+        <a class="btn" href="../index.html">Home</a>
+        <button class="btn" id="themeToggle" type="button">Dark mode</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="sidebar-box">
+        <p class="sidebar-title">Contents</p>
+        <input class="toc-search" id="tocSearch" type="search" placeholder="Filter sections..." aria-label="Filter sections" />
+        <ul class="toc" id="tocList">
+          <li><a href="#overview">1. Overview</a></li>
+          <li><a href="#how-it-works">2. Hit vs. Miss Flow</a></li>
+          <li><a href="#push-vs-pull">3. Push vs. Pull CDN</a></li>
+          <li><a href="#caching">4. Cache Headers &amp; Invalidation</a></li>
+          <li><a href="#tradeoffs">5. Trade-Offs &amp; Edge Security</a></li>
+          <li><a href="#checkpoint">6. Checkpoint (Self-Test)</a></li>
+        </ul>
+        <nav class="phase-nav" aria-label="Components">
+          <p class="sidebar-title">Components</p>
+          <a href="what-is-system-design.html#layman"><span>System Overview</span><span class="pnum">00</span></a>
+          <a href="dns.html"><span>DNS</span><span class="pnum">01</span></a>
+          <a class="current" href="cdn-and-edge.html"><span>CDN / Edge</span><span class="pnum">02</span></a>
+          <a href="load-balancer.html"><span>Load Balancer</span><span class="pnum">03</span></a>
+          <a href="caching.html"><span>Cache (Redis)</span><span class="pnum">04</span></a>
+          <a href="storage-and-databases.html"><span>Database &amp; Replica</span><span class="pnum">05</span></a>
+          <a href="messaging-and-async.html"><span>Message Queue &amp; Worker</span><span class="pnum">06</span></a>
+        </nav>
+      </div>
+    </aside>
+
+    <main class="article">
+      <div class="wiki-header">
+        <span class="badge">Components · CDN / Edge</span>
+        <h1>CDN &amp; Edge</h1>
+        <p class="lead">
+          A globally distributed network of edge servers (<mark class="term-trigger" tabindex="0" role="button" data-term="pop">POPs</mark>) that cache content and run lightweight logic close to users, cutting latency and protecting origin servers.
+        </p>
+      </div>
+
+      <section id="overview">
+        <h2>1. Overview</h2>
+        <p>
+          Instead of every user in Tokyo or London waiting on a cross-continent round-trip to a single origin server in
+          US-East (~150 ms RTT), a <mark>CDN (Content Delivery Network)</mark> serves static assets, media, and
+          cacheable responses from a nearby edge node in <mark>&lt; 10 ms</mark>.
+        </p>
+        <ul>
+          <li><strong>Lower latency:</strong> Terminates TLS and serves cached responses from the nearest <span class="term-popover" tabindex="0">POP<span class="term-popover-box"><strong>POP (Point of Presence):</strong> A regional edge data center located close to users to minimize network distance.</span></span>.</li>
+          <li><strong>Origin offload:</strong> Absorbs 90%+ of read traffic and egress bandwidth so origin servers and databases stay small.</li>
+          <li><strong>DDoS &amp; WAF shield:</strong> Absorbs volumetric traffic spikes and filters malicious requests before they reach your VPC.</li>
+        </ul>
+      </section>
+
+      <section id="how-it-works">
+        <h2>2. How a CDN Works (Hit vs. Miss)</h2>
+        <div class="diagram">
+          <img src="images/cdn-edge-flow.png"
+            alt="CDN Edge POP flow: User sends HTTPS request to CDN Edge POP; on cache hit returns in under 10 ms; on miss fetches from Origin/S3/LB and caches for TTL"
+            style="max-width: 100%; height: auto; display: block; margin: 0 auto; border-radius: 2px;" />
+        </div>
+        <ol>
+          <li><strong>DNS / Anycast Routing:</strong> User resolves <code>cdn.example.com</code> (via <code>CNAME</code> + GeoDNS or Anycast) to the nearest healthy Edge POP.</li>
+          <li><strong>Cache Hit:</strong> If the requested URL/key is in the edge cache and not expired, the POP returns it immediately.</li>
+          <li><strong>Cache Miss:</strong> The POP fetches the resource from the <mark class="term-trigger" tabindex="0" role="button" data-term="origin-shield">Origin Shield</mark> or origin server (S3 / Load Balancer), stores it for <code>TTL</code> seconds, and returns it to the user.</li>
+        </ol>
+      </section>
+
+      <section id="push-vs-pull">
+        <h2>3. Push vs. Pull CDN</h2>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th>How Content Enters Edge</th>
+                <th>Best For</th>
+                <th>Trade-Offs</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Pull CDN</strong></td>
+                <td>Edge fetches from origin lazily on first cache miss and caches per <code>Cache-Control</code></td>
+                <td>Web assets, JS/CSS, user-generated images, URL shorteners</td>
+                <td>First request per POP sees a cache miss; automatic cleanup via TTL/LRU</td>
+              </tr>
+              <tr>
+                <td><strong>Push CDN</strong></td>
+                <td>Origin proactively uploads assets to edge nodes whenever content changes</td>
+                <td>Large static files (video, game patches, firmware) with predictable traffic</td>
+                <td>Zero cold-miss penalty, but higher storage cost and explicit upload/delete orchestration</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="caching">
+        <h2>4. Cache Headers, Invalidation &amp; Origin Shield</h2>
+        <ul>
+          <li><strong><mark class="term-trigger" tabindex="0" role="button" data-term="cache-control"><code>Cache-Control</code></mark>:</strong> Controls who can cache and for how long (<code>public</code>, <code>private</code>, <code>max-age</code> for browsers, <code>s-maxage</code> for shared CDN caches, <code>stale-while-revalidate</code>).</li>
+          <li><strong><mark class="term-trigger" tabindex="0" role="button" data-term="invalidation">Cache Invalidation</mark>:</strong> Prefer <mark>versioned URLs (cache busting)</mark> like <code>app.a1b2c3.js</code> with long TTLs over manual purge APIs; reserve purge APIs for urgent takedowns (such as blocking a malicious short link).</li>
+          <li><strong>Origin Shield:</strong> An intermediate caching tier between global Edge POPs and your origin. If 50 POPs miss on the same object, they coalesce into 1 request to the origin instead of 50.</li>
+        </ul>
+      </section>
+
+      <section id="tradeoffs">
+        <h2>5. System Design Trade-Offs &amp; Edge Logic</h2>
+        <ul>
+          <li><strong><mark class="term-trigger" tabindex="0" role="button" data-term="edge-functions">Edge Functions / KV</mark>:</strong> Run lightweight code at the edge (Cloudflare Workers, Lambda@Edge) for A/B testing, auth token checks, or serving URL shortener <code>302</code> redirects in &lt; 10 ms.</li>
+          <li><strong>Dynamic vs. Static:</strong> Never cache personalized or sensitive responses (<code>Cache-Control: private, no-store</code>) unless keyed safely by auth/vary headers.</li>
+          <li><strong>Analytics blind spots:</strong> When a CDN caches a <code>302</code> redirect or page, origin servers do not see those hits—emit async edge logs or use <code>max-age=0, s-maxage=...</code> with edge telemetry.</li>
+        </ul>
+      </section>
+
+      <section id="checkpoint">
+        <h2>6. Checkpoint (Self-Test)</h2>
+
+        <div class="qa-item">
+          <strong>1. Push vs. Pull:</strong> When would you choose a Pull CDN over a Push CDN?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              Use a <strong>Pull CDN</strong> for most web apps and dynamic sites where assets are small and traffic follows
+              a long-tail distribution—only popular items stay cached at the edge, saving storage and management effort.
+            </div>
+          </details>
+        </div>
+
+        <div class="qa-item">
+          <strong>2. Cache Busting vs. Purge:</strong> Why are versioned URLs preferred over CDN purge APIs for deploys?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              Purge APIs take seconds to propagate globally, have rate limits, and do not clear <em>browser</em> caches.
+              Versioned filenames (<code>bundle.9f2a1c.js</code>) give instant atomic rollouts and allow 1-year
+              <code>immutable</code> TTLs.
+            </div>
+          </details>
+        </div>
+
+        <div class="qa-item">
+          <strong>3. Origin Shield:</strong> How does an Origin Shield protect your origin during a cache-miss spike?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              Instead of every global Edge POP hitting your origin independently on a miss, POPs route misses through one
+              central Origin Shield layer that coalesces concurrent misses into a single origin fetch.
+            </div>
+          </details>
+        </div>
+
+        <div class="qa-item">
+          <strong>4. Shared vs. Browser Cache:</strong> How do you let a CDN cache a response for 60s while forcing browsers to revalidate?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              Use <code>Cache-Control: public, max-age=0, s-maxage=60</code>. Browsers check the edge on every request
+              (so takedowns or updates take effect within 60s), while the CDN absorbs the traffic.
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <nav class="pager" aria-label="Component navigation">
+        <a href="dns.html">
+          <span class="pager-label">&larr; Previous</span>
+          <span class="pager-title">DNS</span>
+        </a>
+        <a class="next" href="load-balancer.html">
+          <span class="pager-label">Next &rarr;</span>
+          <span class="pager-title">Load Balancer</span>
+        </a>
+      </nav>
+    </main>
+  </div>
+
+  <div class="drawer-backdrop" id="drawerBackdrop"></div>
+  <aside class="detail-drawer" id="detailDrawer" aria-hidden="true" aria-labelledby="drawerTitle">
+    <div class="detail-drawer-header">
+      <h2 class="detail-drawer-title" id="drawerTitle">Details</h2>
+      <button class="btn" id="drawerClose" type="button" aria-label="Close details">Close &times;</button>
+    </div>
+    <div class="detail-drawer-body" id="drawerBody"></div>
+  </aside>
+
+  <script src="../assets/app.js"></script>
+  <script>
+    (function () {
+      const DETAILS = {
+        "pop": {
+          title: "Edge POP (Point of Presence)",
+          html: `
+            <p>A physical edge data center run by a CDN provider (Cloudflare, CloudFront, Fastly) located inside local ISP exchanges worldwide.</p>
+            <ul>
+              <li><strong>Why it cuts latency:</strong> TCP and TLS handshakes finish locally (1–3 ms) instead of crossing oceans (100–200 ms).</li>
+              <li><strong>Routing:</strong> Users reach the nearest healthy POP via Anycast BGP or GeoDNS.</li>
+            </ul>
+          `
+        },
+        "origin-shield": {
+          title: "Origin Shield",
+          html: `
+            <p>A consolidated mid-tier cache sitting between global Edge POPs and your origin servers.</p>
+            <ul>
+              <li><strong>Request coalescing:</strong> Collapses simultaneous cache misses from dozens of POPs into one origin request.</li>
+              <li><strong>Higher hit ratio:</strong> Keeps warm objects in one shared tier even if individual small POPs evict them.</li>
+            </ul>
+          `
+        },
+        "cache-control": {
+          title: "Cache-Control Directives",
+          html: `
+            <ul>
+              <li><code>public</code> / <code>private</code>: Whether shared CDNs may cache the response or only the user's browser.</li>
+              <li><code>max-age=N</code>: Browser + CDN TTL in seconds.</li>
+              <li><code>s-maxage=N</code>: Shared cache (CDN) TTL override; ignores <code>max-age</code> at the edge.</li>
+              <li><code>stale-while-revalidate=N</code>: Serve stale copy immediately while refreshing asynchronously in the background.</li>
+            </ul>
+          `
+        },
+        "invalidation": {
+          title: "Cache Invalidation",
+          html: `
+            <ul>
+              <li><strong>Versioned URLs (best for static deploys):</strong> Hash file contents into the URL (<code>app.8f3c.js</code>) so new deploys never collide with old caches.</li>
+              <li><strong>Purge API (best for takedowns):</strong> Explicitly evict a path/tag across all POPs when an abusive link or leaked file must be removed immediately.</li>
+            </ul>
+          `
+        },
+        "edge-functions": {
+          title: "Edge Functions & Edge KV",
+          html: `
+            <p>Lightweight V8/WASM workers running directly inside Edge POPs (Cloudflare Workers, CloudFront Functions).</p>
+            <ul>
+              <li><strong>Use cases:</strong> URL shortener redirects from Edge KV (&lt; 5 ms), JWT signature verification, header normalization, and bot filtering.</li>
+              <li><strong>Constraint:</strong> Tight CPU/memory limits (no heavy DB joins; read from replicated Edge KV or call origin on miss).</li>
+            </ul>
+          `
+        }
+      };
+
+      const drawer = document.getElementById("detailDrawer");
+      const backdrop = document.getElementById("drawerBackdrop");
+      const titleEl = document.getElementById("drawerTitle");
+      const bodyEl = document.getElementById("drawerBody");
+      const closeBtn = document.getElementById("drawerClose");
+
+      function openDrawer(termKey) {
+        const data = DETAILS[termKey];
+        if (!data) return;
+        titleEl.textContent = data.title;
+        bodyEl.innerHTML = data.html;
+        drawer.classList.add("open");
+        backdrop.classList.add("open");
+        drawer.setAttribute("aria-hidden", "false");
+      }
+
+      function closeDrawer() {
+        drawer.classList.remove("open");
+        backdrop.classList.remove("open");
+        drawer.setAttribute("aria-hidden", "true");
+      }
+
+      document.querySelectorAll(".term-trigger").forEach(function (el) {
+        el.addEventListener("click", function () {
+          openDrawer(el.getAttribute("data-term"));
+        });
+        el.addEventListener("keydown", function (e) {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            openDrawer(el.getAttribute("data-term"));
+          }
+        });
+      });
+
+      closeBtn.addEventListener("click", closeDrawer);
+      backdrop.addEventListener("click", closeDrawer);
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") closeDrawer();
+      });
+    })();
+  </script>
+</body>
+</html>
