@@ -1071,6 +1071,7 @@ body.utility-dashboard {
   --bg: #fafafa;
   --bg-subtle: #ffffff;
   --bg-muted: #f4f4f5;
+  --bg-code: #f4f4f5;
   --text: #09090b;
   --text-muted: #3f3f46;
   --text-faint: #71717a;
@@ -1090,6 +1091,7 @@ body.utility-dashboard {
   --bg: #0d0f12;
   --bg-subtle: #14171c;
   --bg-muted: #1b1f26;
+  --bg-code: #14171c;
   --text: #c9d1d9;
   --text-muted: #9ca3af;
   --text-faint: #6b7280;
@@ -1401,6 +1403,18 @@ blockquote {
   background: var(--bg-muted);
   color: var(--text-muted);
   border-radius: 2px;
+}
+
+body.utility-dashboard pre {
+  background: var(--bg-code);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: 2px;
+}
+body.utility-dashboard .copy-btn {
+  background: var(--bg-subtle);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
 }
 
 /* Centered image lightbox overlay */
