@@ -187,6 +187,27 @@
           <li><strong>Negative Caching:</strong> Cache <code>404</code> / <code>410</code> responses briefly (for example, 10–30s) so bot scans for nonexistent URLs do not overwhelm your origin DB.</li>
           <li><strong><mark class="term-trigger" tabindex="0" role="button" data-term="invalidation">Cache Invalidation &amp; Tag Purge</mark>:</strong> Prefer <mark>versioned URLs (cache busting)</mark> like <code>app.a1b2c3.js</code> with long TTLs over manual purges; use purge-by-tag (<code>Cache-Tag</code> / <code>Surrogate-Key</code>) or URL purge for urgent takedowns.</li>
         </ul>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Concept</th>
+                <th>Meaning</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>TTL</strong></td><td>How long cached content remains fresh before expiring</td></tr>
+              <tr><td><strong><code>Cache-Control</code></strong></td><td>HTTP header directives controlling who caches and for how long</td></tr>
+              <tr><td><strong><code>ETag</code></strong></td><td>Resource version identifier (hash) used for conditional checks (<code>If-None-Match</code> &rarr; <code>304</code>)</td></tr>
+              <tr><td><strong><code>Last-Modified</code></strong></td><td>Last modification timestamp used for conditional checks (<code>If-Modified-Since</code>)</td></tr>
+              <tr><td><strong>Cache Invalidation</strong></td><td>Marking or removing stale cached content when data updates</td></tr>
+              <tr><td><strong>Cache Purging</strong></td><td>Explicitly evicting cached objects via API before their TTL expires</td></tr>
+              <tr><td><strong>Cache Revalidation</strong></td><td>Checking with origin (via <code>ETag</code>/<code>Last-Modified</code>) whether a stale copy is still valid</td></tr>
+              <tr><td><strong>Cache Key</strong></td><td>Identifier (URL + normalized query/headers) deciding which requests share a cached object</td></tr>
+              <tr><td><strong>Cache Hit Ratio</strong></td><td>Percentage of total requests served directly from cache (<code>hits / total requests</code>)</td></tr>
+            </tbody>
+          </table>
+        </div>
       </section>
 
       <section id="tradeoffs">
