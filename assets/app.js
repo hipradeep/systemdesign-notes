@@ -146,3 +146,50 @@
     applyState(false);
   });
 })();
+
+// Centered z-index image lightbox for diagram images
+(function () {
+  var lightbox = document.createElement("div");
+  lightbox.className = "img-lightbox";
+  lightbox.id = "imgLightbox";
+  lightbox.setAttribute("aria-hidden", "true");
+  lightbox.innerHTML =
+    '<div class="img-lightbox-inner">' +
+      '<button type="button" class="img-lightbox-close" aria-label="Close image">Close &times;</button>' +
+      '<img src="" alt="" />' +
+    '</div>';
+  document.body.appendChild(lightbox);
+
+  var lbImg = lightbox.querySelector("img");
+  var closeBtn = lightbox.querySelector(".img-lightbox-close");
+
+  function openLightbox(src, alt) {
+    lbImg.src = src;
+    lbImg.alt = alt || "";
+    lightbox.classList.add("open");
+    lightbox.setAttribute("aria-hidden", "false");
+  }
+
+  function closeLightbox() {
+    lightbox.classList.remove("open");
+    lightbox.setAttribute("aria-hidden", "true");
+  }
+
+  document.addEventListener("click", function (e) {
+    var img = e.target.closest(".diagram img");
+    if (img) {
+      openLightbox(img.currentSrc || img.src, img.alt);
+    }
+  });
+
+  closeBtn.addEventListener("click", closeLightbox);
+  lbImg.addEventListener("click", closeLightbox);
+  lightbox.addEventListener("click", function (e) {
+    if (e.target === lightbox) closeLightbox();
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && lightbox.classList.contains("open")) {
+      closeLightbox();
+    }
+  });
+})();
