@@ -470,6 +470,69 @@ ipconfig /flushdns</code></pre>
             </div>
           </details>
         </div>
+
+        <div class="qa-item">
+          <strong>17. Negative Caching:</strong> You just created <code>api.example.com</code>; why might users who hit it 2 minutes ago still get "domain not found"?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              Recursive resolvers cache <code>NXDOMAIN</code> ("domain does not exist") responses for up to the zone's
+              <code>SOA</code> negative-caching TTL. Until that negative cache entry expires, the resolver keeps
+              returning <code>NXDOMAIN</code> without re-querying your authoritative server.
+            </div>
+          </details>
+        </div>
+
+        <div class="qa-item">
+          <strong>18. Root Apex CNAME:</strong> Why can't you put a <code>CNAME</code> on <code>example.com</code> (the root apex), and how do cloud providers solve it?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              DNS rules forbid a <code>CNAME</code> from coexisting with other records (<code>SOA</code> and
+              <code>NS</code>) that must exist at the zone apex. Providers solve this with <code>ALIAS</code> /
+              <code>ANAME</code> (or CNAME flattening), which resolves the target domain server-side and returns
+              <code>A</code>/<code>AAAA</code> records to the client.
+            </div>
+          </details>
+        </div>
+
+        <div class="qa-item">
+          <strong>19. Split-Horizon DNS:</strong> How do internal services resolve <code>api.example.com</code> to a private VPC IP while external users resolve it to a public IP?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              Use <strong>Split-Horizon DNS</strong> (private vs. public hosted zones): internal VPC resolvers query a
+              private zone returning private RFC 1918 IPs (<code>10.0.1.5</code>), while internet resolvers query the
+              public zone returning the external load balancer IP.
+            </div>
+          </details>
+        </div>
+
+        <div class="qa-item">
+          <strong>20. Privacy vs. Integrity:</strong> Why doesn't DNSSEC encrypt your DNS queries, and when do you need DoH/DoT?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              <strong>DNSSEC</strong> signs DNS responses with public-key cryptography to prove authenticity
+              (integrity against spoofing/poisoning), but the queries and responses are still sent in plaintext.
+              <strong>DoH / DoT</strong> encrypts the transport between your device and the recursive resolver so
+              network observers cannot snoop or alter lookups.
+            </div>
+          </details>
+        </div>
+
+        <div class="qa-item">
+          <strong>21. GeoDNS Accuracy:</strong> Why might GeoDNS route a user on <code>8.8.8.8</code> or a VPN to the wrong region, and how does ECS help?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              Authoritative DNS normally sees only the <em>recursive resolver's</em> IP, not the end user's IP.
+              <strong>EDNS Client Subnet (ECS)</strong> forwards a truncated prefix of the user's IP (e.g.,
+              <code>/24</code>) to the authoritative server so GeoDNS can pick a data center close to the user rather
+              than the resolver.
+            </div>
+          </details>
+        </div>
       </section>
 
       <nav class="pager" aria-label="Concept navigation">
