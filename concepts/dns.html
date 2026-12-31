@@ -65,22 +65,37 @@
         <p class="lead">
           Translates human-readable domain names (<code>example.com</code>) into machine-routable IP addresses
           (<code>93.184.216.34</code>) so clients know which server to connect to, and plays a significant role in
-          <mark>request routing, load balancing, service discovery, high availability, caching, and fault tolerance</mark>.
+          <mark>request routing, load balancing, service discovery, high availability, caching, and fault
+            tolerance</mark>.
         </p>
       </div>
 
       <section id="overview">
         <h2>1. Overview</h2>
         <p>
-          Computers talk over <mark class="term-trigger" tabindex="0" role="button" data-term="ipv4-vs-ipv6">IP addresses</mark>, while humans remember names. DNS acts as a distributed, hierarchical
-          <mark>phonebook</mark> for the internet. Instead of storing every domain in one giant database, DNS splits responsibility
+          Computers talk over <mark class="term-trigger" tabindex="0" role="button" data-term="ipv4-vs-ipv6">IP
+            addresses</mark>, while humans remember names. DNS acts as a distributed, hierarchical
+          <mark>phonebook</mark> for the internet. Instead of storing every domain in one giant database, DNS splits
+          responsibility
           across levels (<code>.</code> root, <code>.com</code> TLD, and domain-specific authoritative servers) and
-          <mark>caches answers at every <span class="term-popover" tabindex="0">hop<span class="term-popover-box"><strong>Hop:</strong> One step from one machine/server to the next (Browser &rarr; OS &rarr; Router/Resolver). Each hop caches DNS answers so most lookups stop early.</span></span></mark>.
+          <mark>caches answers at every <span class="term-popover" tabindex="0">hop<span
+                class="term-popover-box"><strong>Hop:</strong> One step from one machine/server to the next (Browser
+                &rarr; OS &rarr; Router/Resolver). Each hop caches DNS answers so most lookups stop
+                early.</span></span></mark>.
         </p>
         <ul>
-          <li><strong>Domain (<span class="term-popover" tabindex="0">Root Apex<span class="term-popover-box"><strong>Root Apex (Zone Apex):</strong> The bare domain without any subdomain prefix (<code>example.com</code> rather than <code>www.example.com</code>).</span></span>):</strong> The registered base name you own (e.g., <code>example.com</code>).</li>
-          <li><strong>Subdomain:</strong> A prefix under your domain used to separate services or environments (e.g., <code>api.example.com</code>, <code>www.example.com</code>, <code>staging.example.com</code>).</li>
-          <li><strong>FQDN (Fully Qualified Domain Name):</strong> The complete, unambiguous domain path ending with the <mark>root dot</mark> (<code>api.example.com.</code>), read right-to-left during DNS resolution: <code>.</code> (root) &rarr; <code>com</code> (TLD) &rarr; <code>example</code> (domain) &rarr; <code>api</code> (subdomain).</li>
+          <li><strong>Domain (<span class="term-popover" tabindex="0">Root Apex<span
+                  class="term-popover-box"><strong>Root Apex (Zone Apex):</strong> The bare domain without any subdomain
+                  prefix (<code>example.com</code> rather than <code>www.example.com</code>).</span></span>):</strong>
+            The registered base name you own (e.g., <code>example.com</code>).</li>
+          <li><strong>Subdomain:</strong> A prefix under your domain used to separate services or environments (e.g.,
+            <code>api.example.com</code>, <code>www.example.com</code>, <code>staging.example.com</code>).
+          </li>
+          <li><strong>FQDN (Fully Qualified Domain Name):</strong> The complete, unambiguous domain path ending with the
+            <mark>root dot</mark> (<code>api.example.com.</code>), read right-to-left during DNS resolution:
+            <code>.</code> (root) &rarr; <code>com</code> (TLD) &rarr; <code>example</code> (domain) &rarr;
+            <code>api</code> (subdomain).
+          </li>
         </ul>
       </section>
 
@@ -92,18 +107,33 @@
             style="max-width: 100%; height: auto; display: block; margin: 0 auto; border-radius: 2px;" />
         </div>
         <ol>
-          <li><strong>Local Cache Check:</strong> The browser and OS check their <mark class="term-trigger" tabindex="0" role="button" data-term="local-cache">local DNS cache</mark> (and
-            <code>/etc/hosts</code>). On a hit, no network call is made.</li>
-          <li><strong>Recursive Resolver (DNS Resolver):</strong> On a miss, the client asks a <mark class="term-trigger" tabindex="0" role="button" data-term="recursive-resolver">recursive resolver</mark> (typically your ISP,
-            <code>1.1.1.1</code>, or <code>8.8.8.8</code>).</li>
-          <li><strong>Root Name Server (<code>.</code>):</strong> If uncached, the resolver asks a <mark class="term-trigger" tabindex="0" role="button" data-term="root-server">root server</mark>, which
+          <li><strong>Local Cache Check:</strong> The browser and OS check their <mark class="term-trigger" tabindex="0"
+              role="button" data-term="local-cache">local DNS cache</mark> (and
+            <code>/etc/hosts</code>). On a hit, no network call is made.
+          </li>
+          <li><strong>Recursive Resolver (DNS Resolver):</strong> On a miss, the client asks a <mark
+              class="term-trigger" tabindex="0" role="button" data-term="recursive-resolver">recursive resolver</mark>
+            (typically your ISP,
+            <code>1.1.1.1</code>, or <code>8.8.8.8</code>).
+          </li>
+          <li><strong>Root Name Server (<code>.</code>):</strong> If uncached, the resolver asks a <mark
+              class="term-trigger" tabindex="0" role="button" data-term="root-server">root server</mark>, which
             returns the address of the <code>.com</code> TLD server.</li>
-          <li><strong>TLD Name Server (<code>.com</code>):</strong> The <mark class="term-trigger" tabindex="0" role="button" data-term="tld-server">TLD server</mark> points the resolver to the
+          <li><strong>TLD Name Server (<code>.com</code>):</strong> The <mark class="term-trigger" tabindex="0"
+              role="button" data-term="tld-server">TLD server</mark> points the resolver to the
             authoritative name servers for <code>example.com</code>.</li>
-          <li><strong><mark class="term-trigger" tabindex="0" role="button" data-term="authoritative-ns">Authoritative Name Server</mark>:</strong> Returns the actual IP address
-            (<code>A</code>/<code>AAAA</code> record) along with a <mark class="term-trigger" tabindex="0" role="button" data-term="ttl"><strong>TTL</strong> (Time To Live)</mark>.</li>
+          <li><strong><mark class="term-trigger" tabindex="0" role="button" data-term="authoritative-ns">Authoritative
+                Name Server</mark>:</strong> Returns the actual IP address
+            (<code>A</code>/<code>AAAA</code> record) along with a <mark class="term-trigger" tabindex="0" role="button"
+              data-term="ttl"><strong>TTL</strong> (Time To Live)</mark>.</li>
           <li><strong>Cache &amp; Connect:</strong> The resolver caches the answer for <code>TTL</code> seconds, returns
-            the IP to the client, and the client opens a <span class="term-popover" tabindex="0">TCP<span class="term-popover-box"><strong>TCP (Transmission Control Protocol):</strong> Connection-oriented transport protocol that guarantees reliable, ordered packet delivery via a 3-way handshake before HTTP runs.</span></span>/<span class="term-popover" tabindex="0">TLS<span class="term-popover-box"><strong>TLS (Transport Layer Security):</strong> Cryptographic protocol behind HTTPS that encrypts traffic and verifies server identity using certificates.</span></span> connection to the web server.</li>
+            the IP to the client, and the client opens a <span class="term-popover" tabindex="0">TCP<span
+                class="term-popover-box"><strong>TCP (Transmission Control Protocol):</strong> Connection-oriented
+                transport protocol that guarantees reliable, ordered packet delivery via a 3-way handshake before HTTP
+                runs.</span></span>/<span class="term-popover" tabindex="0">TLS<span
+                class="term-popover-box"><strong>TLS (Transport Layer Security):</strong> Cryptographic protocol behind
+                HTTPS that encrypts traffic and verifies server identity using certificates.</span></span> connection to
+            the web server.</li>
         </ol>
       </section>
 
@@ -132,8 +162,9 @@
               <tr>
                 <td><code>CNAME</code></td>
                 <td>Another domain name</td>
-                <td>Aliases <code>www.example.com</code> to <code>d123.cloudfront.net</code> (<mark>cannot be used on the root
-                  apex</mark> <code>example.com</code>).</td>
+                <td>Aliases <code>www.example.com</code> to <code>d123.cloudfront.net</code> (<mark>cannot be used on
+                    the root
+                    apex</mark> <code>example.com</code>).</td>
               </tr>
               <tr>
                 <td><code>ALIAS / ANAME</code></td>
@@ -153,12 +184,17 @@
               <tr>
                 <td><code>TXT</code></td>
                 <td>Arbitrary text string</td>
-                <td>Domain ownership verification, <span class="term-popover" tabindex="0">SPF, DKIM, DMARC<span class="term-popover-box"><strong>Email Auth Records:</strong> TXT records that prove which mail servers are authorized to send email for your domain and prevent spoofing.</span></span>.</td>
+                <td>Domain ownership verification, <span class="term-popover" tabindex="0">SPF, DKIM, DMARC<span
+                      class="term-popover-box"><strong>Email Auth Records:</strong> TXT records that prove which mail
+                      servers are authorized to send email for your domain and prevent spoofing.</span></span>.</td>
               </tr>
               <tr>
                 <td><code>SOA</code> (Start of Authority)</td>
                 <td>Zone metadata (primary NS, admin email, serial, timers)</td>
-                <td>Marks the authoritative source for a DNS zone and sets the <mark>negative caching TTL</mark> (how long resolvers cache <span class="term-popover" tabindex="0"><code>NXDOMAIN</code><span class="term-popover-box"><strong>NXDOMAIN:</strong> "Non-Existent Domain" — DNS response code meaning the requested domain name does not exist.</span></span>).</td>
+                <td>Marks the authoritative source for a DNS zone and sets the <mark>negative caching TTL</mark> (how
+                  long resolvers cache <span class="term-popover" tabindex="0"><code>NXDOMAIN</code><span
+                      class="term-popover-box"><strong>NXDOMAIN:</strong> "Non-Existent Domain" — DNS response code
+                      meaning the requested domain name does not exist.</span></span>).</td>
               </tr>
             </tbody>
           </table>
@@ -170,25 +206,39 @@
 
         <h3>4.1 TTL &amp; Stale Caches</h3>
         <ul>
-          <li><strong>TTL (Time To Live):</strong> Controls how long resolvers cache an IP. <mark>High TTL</mark> (e.g., 1 hour) cuts lookup latency and DNS query cost; <mark>low TTL</mark> (e.g., 30–60s) enables faster failover or blue/green traffic shifts.</li>
-          <li><strong>Stale Caches on Failover:</strong> Some ISPs and clients ignore very short TTLs or cache aggressively. <mark>Never rely on DNS alone for instant sub-second failover</mark>; pair it with health-checked load balancers or Anycast IPs.</li>
+          <li><strong>TTL (Time To Live):</strong> Controls how long resolvers cache an IP. <mark>High TTL</mark> (e.g.,
+            1 hour) cuts lookup latency and DNS query cost; <mark>low TTL</mark> (e.g., 30–60s) enables faster failover
+            or blue/green traffic shifts.</li>
+          <li><strong>Stale Caches on Failover:</strong> Some ISPs and clients ignore very short TTLs or cache
+            aggressively. <mark>Never rely on DNS alone for instant sub-second failover</mark>; pair it with
+            health-checked load balancers or Anycast IPs.</li>
         </ul>
 
         <h3>4.2 Negative Caching (<code>NXDOMAIN</code>)</h3>
         <ul>
-          <li>When a domain does not exist, authoritative DNS returns <code>NXDOMAIN</code> along with the zone's <code>SOA</code> minimum TTL.</li>
-          <li>Recursive resolvers cache that negative result briefly so repeated typos or probes for nonexistent domains do not hammer authoritative servers.</li>
+          <li>When a domain does not exist, authoritative DNS returns <code>NXDOMAIN</code> along with the zone's
+            <code>SOA</code> minimum TTL.
+          </li>
+          <li>Recursive resolvers cache that negative result briefly so repeated typos or probes for nonexistent domains
+            do not hammer authoritative servers.</li>
         </ul>
 
         <h3>4.3 CNAME Chaining &amp; DNS Delegation</h3>
         <ul>
-          <li><strong>CNAME Chaining:</strong> Pointing a <code>CNAME</code> to another <code>CNAME</code> forces the resolver to run multiple sequential lookups, adding latency. Keep chains short or terminate at an <code>A</code>/<code>ALIAS</code> record.</li>
-          <li><strong>DNS Delegation:</strong> Delegate a subdomain (e.g., <code>blog.example.com</code>) to a separate team or provider by adding <code>NS</code> records for that subdomain in the parent zone.</li>
+          <li><strong>CNAME Chaining:</strong> Pointing a <code>CNAME</code> to another <code>CNAME</code> forces the
+            resolver to run multiple sequential lookups, adding latency. Keep chains short or terminate at an
+            <code>A</code>/<code>ALIAS</code> record.
+          </li>
+          <li><strong>DNS Delegation:</strong> Delegate a subdomain (e.g., <code>blog.example.com</code>) to a separate
+            team or provider by adding <code>NS</code> records for that subdomain in the parent zone.</li>
         </ul>
 
         <h3>4.4 Split-Horizon DNS</h3>
         <ul>
-          <li>Returns <mark>different IP addresses depending on who asks</mark>: internal VPC clients resolve <code>api.example.com</code> to a private IP (<code>10.0.1.5</code>), while public internet users resolve the same name to a public load balancer IP.</li>
+          <li>Returns <mark>different IP addresses depending on who asks</mark>: internal VPC clients resolve
+            <code>api.example.com</code> to a private IP (<code>10.0.1.5</code>), while public internet users resolve
+            the same name to a public load balancer IP.
+          </li>
         </ul>
       </section>
 
@@ -197,18 +247,35 @@
 
         <h3>5.1 DNS-Based Routing Policies</h3>
         <ul>
-          <li><strong>Round-Robin DNS:</strong> Returning multiple IPs for one domain spreads load coarsely, but DNS has <mark>no built-in health check</mark> if one IP goes down unless the DNS provider actively probes and removes unhealthy records.</li>
-          <li><strong>Weighted Routing:</strong> Splits traffic by percentage (for example, 90% to v1 and 10% to v2) for canary releases or gradual regional migrations.</li>
-          <li><strong>GeoDNS / Geographic Routing:</strong> Authoritative DNS (Route 53, Cloudflare) returns the IP of the <mark>nearest regional data center</mark> based on the requester's country or continent.</li>
-          <li><strong>Latency-Based Routing:</strong> Measures real network RTT from user regions to your data centers and routes queries to the lowest-latency region.</li>
-          <li><strong><mark class="term-trigger" tabindex="0" role="button" data-term="anycast">Anycast DNS</mark>:</strong> Root servers and major DNS providers advertise the <mark>same IP from dozens of global <span class="term-popover" tabindex="0">POPs<span class="term-popover-box"><strong>POP (Point of Presence):</strong> A regional edge data center located close to users to reduce network latency.</span></span></mark> via <span class="term-popover" tabindex="0">BGP<span class="term-popover-box"><strong>BGP (Border Gateway Protocol):</strong> The internet's routing protocol that steers packets to the nearest healthy network path.</span></span> so queries automatically reach the nearest healthy node.</li>
+          <li><strong>Round-Robin DNS:</strong> Returning multiple IPs for one domain spreads load coarsely, but DNS has
+            <mark>no built-in health check</mark> if one IP goes down unless the DNS provider actively probes and
+            removes unhealthy records.
+          </li>
+          <li><strong>Weighted Routing:</strong> Splits traffic by percentage (for example, 90% to v1 and 10% to v2) for
+            canary releases or gradual regional migrations.</li>
+          <li><strong>GeoDNS / Geographic Routing:</strong> Authoritative DNS (Route 53, Cloudflare) returns the IP of
+            the <mark>nearest regional data center</mark> based on the requester's country or continent.</li>
+          <li><strong>Latency-Based Routing:</strong> Measures real network RTT from user regions to your data centers
+            and routes queries to the lowest-latency region.</li>
+          <li><strong><mark class="term-trigger" tabindex="0" role="button" data-term="anycast">Anycast
+                DNS</mark>:</strong> Root servers and major DNS providers advertise the <mark>same IP from dozens of
+              global <span class="term-popover" tabindex="0">POPs<span class="term-popover-box"><strong>POP (Point of
+                    Presence):</strong> A regional edge data center located close to users to reduce network
+                  latency.</span></span></mark> via <span class="term-popover" tabindex="0">BGP<span
+                class="term-popover-box"><strong>BGP (Border Gateway Protocol):</strong> The internet's routing protocol
+                that steers packets to the nearest healthy network path.</span></span> so queries automatically reach
+            the nearest healthy node.</li>
         </ul>
 
         <h3>5.2 Multi-Region High Availability</h3>
         <ul>
-          <li><strong>Active-Active:</strong> Multiple regions serve live traffic simultaneously via GeoDNS/latency routing; if one region fails health checks, DNS shifts its share to healthy regions.</li>
-          <li><strong>Active-Passive (Failover):</strong> Primary region handles 100% of traffic; DNS health checks detect an outage and switch records to a standby disaster-recovery region.</li>
-          <li><strong>Failover Limitation:</strong> DNS failover is not instant because resolvers and browsers cache old IPs until TTL expires (and some ISPs ignore short TTLs). Pair DNS failover with Anycast edge proxies for sub-second rerouting.</li>
+          <li><strong>Active-Active:</strong> Multiple regions serve live traffic simultaneously via GeoDNS/latency
+            routing; if one region fails health checks, DNS shifts its share to healthy regions.</li>
+          <li><strong>Active-Passive (Failover):</strong> Primary region handles 100% of traffic; DNS health checks
+            detect an outage and switch records to a standby disaster-recovery region.</li>
+          <li><strong>Failover Limitation:</strong> DNS failover is not instant because resolvers and browsers cache old
+            IPs until TTL expires (and some ISPs ignore short TTLs). Pair DNS failover with Anycast edge proxies for
+            sub-second rerouting.</li>
         </ul>
       </section>
 
@@ -217,18 +284,31 @@
 
         <h3>6.1 DNS Security</h3>
         <ul>
-          <li><strong>Spoofing / Cache Poisoning:</strong> Attackers inject fake DNS records into a resolver's cache to redirect users to malicious IPs.</li>
-          <li><strong>DNS Hijacking:</strong> Unauthorized changes at the domain registrar or authoritative DNS level.</li>
-          <li><strong><mark>DNSSEC</mark>:</strong> Cryptographically signs DNS records with public-key signatures so resolvers verify authenticity (prevents spoofing; does not encrypt traffic).</li>
-          <li><strong>DoH / DoT (DNS over HTTPS / TLS):</strong> Encrypts the query between your device and the recursive resolver so ISPs or Wi-Fi observers cannot snoop or tamper with lookups.</li>
-          <li><strong>DNSSEC vs. DoH/DoT:</strong> DNSSEC guarantees <em>integrity</em> (the record was not forged); DoH/DoT guarantees <em>privacy</em> (the lookup is encrypted in transit).</li>
-          <li><strong>DNS Amplification DDoS:</strong> Attackers spoof a victim's IP and send small queries (<code>ANY</code> / <code>TXT</code>) to open resolvers, flooding the victim with much larger responses.</li>
+          <li><strong>Spoofing / Cache Poisoning:</strong> Attackers inject fake DNS records into a resolver's cache to
+            redirect users to malicious IPs.</li>
+          <li><strong>DNS Hijacking:</strong> Unauthorized changes at the domain registrar or authoritative DNS level.
+          </li>
+          <li><strong><mark>DNSSEC</mark>:</strong> Cryptographically signs DNS records with public-key signatures so
+            resolvers verify authenticity (prevents spoofing; does not encrypt traffic).</li>
+          <li><strong>DoH / DoT (DNS over HTTPS / TLS):</strong> Encrypts the query between your device and the
+            recursive resolver so ISPs or Wi-Fi observers cannot snoop or tamper with lookups.</li>
+          <li><strong>DNSSEC vs. DoH/DoT:</strong> DNSSEC guarantees <em>integrity</em> (the record was not forged);
+            DoH/DoT guarantees <em>privacy</em> (the lookup is encrypted in transit).</li>
+          <li><strong>DNS Amplification DDoS:</strong> Attackers spoof a victim's IP and send small queries
+            (<code>ANY</code> / <code>TXT</code>) to open resolvers, flooding the victim with much larger responses.
+          </li>
         </ul>
 
         <h3>6.2 Microservices &amp; Kubernetes DNS</h3>
         <ul>
-          <li><strong>Internal Service Discovery:</strong> Inside Kubernetes, <strong>CoreDNS</strong> resolves service names like <code>orders.prod.svc.cluster.local</code> to a stable <span class="term-popover" tabindex="0">ClusterIP<span class="term-popover-box"><strong>ClusterIP:</strong> An internal virtual IP in Kubernetes that load-balances traffic across all healthy pods behind a Service.</span></span> so pods find each other without hardcoded IPs.</li>
-          <li><strong>Headless Services (<code>clusterIP: None</code>):</strong> CoreDNS returns individual Pod IPs directly instead of a single virtual IP, useful for stateful sets (Kafka, Cassandra) where clients connect to specific peers.</li>
+          <li><strong>Internal Service Discovery:</strong> Inside Kubernetes, <strong>CoreDNS</strong> resolves service
+            names like <code>orders.prod.svc.cluster.local</code> to a stable <span class="term-popover"
+              tabindex="0">ClusterIP<span class="term-popover-box"><strong>ClusterIP:</strong> An internal virtual IP in
+                Kubernetes that load-balances traffic across all healthy pods behind a Service.</span></span> so pods
+            find each other without hardcoded IPs.</li>
+          <li><strong>Headless Services (<code>clusterIP: None</code>):</strong> CoreDNS returns individual Pod IPs
+            directly instead of a single virtual IP, useful for stateful sets (Kafka, Cassandra) where clients connect
+            to specific peers.</li>
         </ul>
       </section>
 
@@ -242,20 +322,45 @@
         <div class="table-wrap">
           <table class="data-table">
             <thead>
-              <tr><th>Component</th><th>Responsibility</th></tr>
+              <tr>
+                <th>Component</th>
+                <th>Responsibility</th>
+              </tr>
             </thead>
             <tbody>
-              <tr><td><strong>DNS</strong></td><td>Domain-to-IP resolution</td></tr>
-              <tr><td><strong>Global Traffic Manager</strong></td><td>Global traffic routing (GeoDNS, latency, failover)</td></tr>
-              <tr><td><strong>CDN</strong></td><td>Edge content delivery and caching</td></tr>
-              <tr><td><strong>WAF</strong></td><td>Web application firewall and bot/DDoS filtering</td></tr>
-              <tr><td><strong>Load Balancer</strong></td><td>Distributes incoming traffic across healthy instances</td></tr>
-              <tr><td><strong>API Gateway</strong></td><td>Auth, rate limiting, and service routing</td></tr>
-              <tr><td><strong>App Servers</strong></td><td>Stateless business logic</td></tr>
+              <tr>
+                <td><strong>DNS</strong></td>
+                <td>Domain-to-IP resolution</td>
+              </tr>
+              <tr>
+                <td><strong>Global Traffic Manager</strong></td>
+                <td>Global traffic routing (GeoDNS, latency, failover)</td>
+              </tr>
+              <tr>
+                <td><strong>CDN</strong></td>
+                <td>Edge content delivery and caching</td>
+              </tr>
+              <tr>
+                <td><strong>WAF</strong></td>
+                <td>Web application firewall and bot/DDoS filtering</td>
+              </tr>
+              <tr>
+                <td><strong>Load Balancer</strong></td>
+                <td>Distributes incoming traffic across healthy instances</td>
+              </tr>
+              <tr>
+                <td><strong>API Gateway</strong></td>
+                <td>Auth, rate limiting, and service routing</td>
+              </tr>
+              <tr>
+                <td><strong>App Servers</strong></td>
+                <td>Stateless business logic</td>
+              </tr>
             </tbody>
           </table>
         </div>
-        <p>Global traffic management can use DNS-based routing (GeoDNS, latency, weighted) or non-DNS mechanisms such as Anycast BGP and HTTP-level routing.</p>
+        <p>Global traffic management can use DNS-based routing (GeoDNS, latency, weighted) or non-DNS mechanisms such as
+          Anycast BGP and HTTP-level routing.</p>
       </section>
 
       <section id="commands">
@@ -313,15 +418,18 @@ ipconfig /flushdns</code></pre>
           <details>
             <summary>Reveal answer</summary>
             <div class="qa-answer">
-              In a <strong>recursive</strong> query (Client &rarr; Resolver), the client asks once and waits for the final
-              IP. In an <strong>iterative</strong> query (Resolver &rarr; Root / TLD / Authoritative), each server returns
+              In a <strong>recursive</strong> query (Client &rarr; Resolver), the client asks once and waits for the
+              final
+              IP. In an <strong>iterative</strong> query (Resolver &rarr; Root / TLD / Authoritative), each server
+              returns
               either the final record or a referral to the next server down the tree.
             </div>
           </details>
         </div>
 
         <div class="qa-item">
-          <strong>4. Record Types:</strong> What is the difference between <code>A</code> and <code>CNAME</code> records?
+          <strong>4. Record Types:</strong> What is the difference between <code>A</code> and <code>CNAME</code>
+          records?
           <details>
             <summary>Reveal answer</summary>
             <div class="qa-answer">
@@ -384,7 +492,8 @@ ipconfig /flushdns</code></pre>
           <details>
             <summary>Reveal answer</summary>
             <div class="qa-answer">
-              Clients with cached entries keep sending traffic to the old IP until their TTL expires, causing timeouts or
+              Clients with cached entries keep sending traffic to the old IP until their TTL expires, causing timeouts
+              or
               errors if the old server is already shut down. Lower TTL ahead of migrations and drain the old endpoint
               gracefully after cutover.
             </div>
@@ -397,7 +506,8 @@ ipconfig /flushdns</code></pre>
             <summary>Reveal answer</summary>
             <div class="qa-answer">
               Multiple globally distributed DNS servers advertise the exact same IP address via BGP. Client queries
-              automatically route to the topologically nearest healthy node, reducing latency and absorbing DDoS traffic.
+              automatically route to the topologically nearest healthy node, reducing latency and absorbing DDoS
+              traffic.
             </div>
           </details>
         </div>
@@ -407,7 +517,8 @@ ipconfig /flushdns</code></pre>
           <details>
             <summary>Reveal answer</summary>
             <div class="qa-answer">
-              Authoritative DNS inspects the requester's location (using the recursive resolver's IP or EDNS Client Subnet
+              Authoritative DNS inspects the requester's location (using the recursive resolver's IP or EDNS Client
+              Subnet
               data) and returns the IP of the closest regional data center or edge POP.
             </div>
           </details>
@@ -473,7 +584,8 @@ ipconfig /flushdns</code></pre>
         </div>
 
         <div class="qa-item">
-          <strong>17. Negative Caching:</strong> You just created <code>api.example.com</code>; why might users who hit it 2 minutes ago still get "domain not found"?
+          <strong>17. Negative Caching:</strong> You just created <code>api.example.com</code>; why might users who hit
+          it 2 minutes ago still get "domain not found"?
           <details>
             <summary>Reveal answer</summary>
             <div class="qa-answer">
@@ -485,7 +597,8 @@ ipconfig /flushdns</code></pre>
         </div>
 
         <div class="qa-item">
-          <strong>18. Root Apex CNAME:</strong> Why can't you put a <code>CNAME</code> on <code>example.com</code> (the root apex), and how do cloud providers solve it?
+          <strong>18. Root Apex CNAME:</strong> Why can't you put a <code>CNAME</code> on <code>example.com</code> (the
+          root apex), and how do cloud providers solve it?
           <details>
             <summary>Reveal answer</summary>
             <div class="qa-answer">
@@ -498,7 +611,8 @@ ipconfig /flushdns</code></pre>
         </div>
 
         <div class="qa-item">
-          <strong>19. Split-Horizon DNS:</strong> How do internal services resolve <code>api.example.com</code> to a private VPC IP while external users resolve it to a public IP?
+          <strong>19. Split-Horizon DNS:</strong> How do internal services resolve <code>api.example.com</code> to a
+          private VPC IP while external users resolve it to a public IP?
           <details>
             <summary>Reveal answer</summary>
             <div class="qa-answer">
@@ -510,7 +624,8 @@ ipconfig /flushdns</code></pre>
         </div>
 
         <div class="qa-item">
-          <strong>20. Privacy vs. Integrity:</strong> Why doesn't DNSSEC encrypt your DNS queries, and when do you need DoH/DoT?
+          <strong>20. Privacy vs. Integrity:</strong> Why doesn't DNSSEC encrypt your DNS queries, and when do you need
+          DoH/DoT?
           <details>
             <summary>Reveal answer</summary>
             <div class="qa-answer">
@@ -523,7 +638,8 @@ ipconfig /flushdns</code></pre>
         </div>
 
         <div class="qa-item">
-          <strong>21. GeoDNS Accuracy:</strong> Why might GeoDNS route a user on <code>8.8.8.8</code> or a VPN to the wrong region, and how does ECS help?
+          <strong>21. GeoDNS Accuracy:</strong> Why might GeoDNS route a user on <code>8.8.8.8</code> or a VPN to the
+          wrong region, and how does ECS help?
           <details>
             <summary>Reveal answer</summary>
             <div class="qa-answer">
@@ -719,7 +835,7 @@ ipconfig /flushdns</code></pre>
             <h3>Unicast vs. Anycast</h3>
             <ul>
               <li><strong>Unicast (normal IP):</strong> 1 IP = 1 server in 1 city. Everyone worldwide travels to that single location.</li>
-              <li><strong>Anycast:</strong> 1 IP (like Cloudflare <code>1.1.1.1</code> or each of the 13 Root DNS IPs) is advertised by hundreds of servers globally using <strong><span class="term-popover" tabindex="0">BGP (Border Gateway Protocol)<span class="term-popover-box"><strong>BGP:</strong> The internet's routing protocol that lets networks announce IP prefixes and steer packets to the shortest healthy path.</span></span></strong>. Routers automatically send your packet to the closest healthy server.</li>
+              <li><strong>Anycast:</strong> 1 IP (like Cloudflare <code>1.1.1.1</code> or each of the 13 Root DNS IPs) is advertised by hundreds of servers globally using <strong><span class="term-popover" tabindex="0">BGP<span class="term-popover-box"><strong>BGP(Border Gateway Protocol):</strong> The internet's routing protocol that lets networks announce IP prefixes and steer packets to the shortest healthy path.</span></span></strong>. Routers automatically send your packet to the closest healthy server.</li>
             </ul>
             <h3>Why It Matters in System Design</h3>
             <ul>
