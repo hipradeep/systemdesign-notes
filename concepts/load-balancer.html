@@ -35,6 +35,9 @@
           <li><a href="#l4-vs-l7">3. L4 vs. L7 Routing</a></li>
           <li><a href="#algorithms">4. Algorithms</a></li>
           <li><a href="#features">5. Key Features</a></li>
+          <li><a href="#ha-scaling">6. HA, Scaling &amp; Connections</a></li>
+          <li><a href="#comparison">7. LB vs. Proxy vs. Gateway</a></li>
+          <li><a href="#checkpoint">8. Checkpoint (Self-Test)</a></li>
         </ul>
         <nav class="phase-nav" aria-label="Components">
           <p class="sidebar-title">Components</p>
@@ -143,6 +146,128 @@
         </ul>
       </section>
 
+      <section id="ha-scaling">
+        <h2>6. High Availability, Scaling &amp; Connection Handling</h2>
+        <p>A single load balancer is itself a Single Point of Failure (SPOF). Production architectures scale the LB tier and manage connections carefully:</p>
+        <ul>
+          <li><strong><mark class="term-trigger" tabindex="0" role="button" data-term="lb-ha">LB High Availability &amp; Scaling</mark>:</strong> Run Active-Passive pairs (floating VIP via VRRP/keepalived) for small setups, or <mark>Active-Active clusters</mark> fronted by DNS round-robin, Anycast, or <span class="term-popover" tabindex="0">ECMP<span class="term-popover-box"><strong>ECMP (Equal-Cost Multi-Path):</strong> Router-level hashing that splits packets for the same virtual IP across multiple healthy L4 load balancers at wire speed.</span></span>.</li>
+          <li><strong>Global vs. Regional Balancing:</strong> <span class="term-popover" tabindex="0">GSLB<span class="term-popover-box"><strong>GSLB (Global Server Load Balancing):</strong> DNS-level routing (GeoDNS or latency-based) that sends users to the nearest healthy region before regional LBs take over.</span></span> steers users to the closest region; regional L4/L7 LBs distribute traffic across local servers.</li>
+          <li><strong><mark class="term-trigger" tabindex="0" role="button" data-term="connection-draining">Connection Draining</mark>:</strong> During deploys or scale-in, the LB stops sending new requests to a node while letting in-flight requests finish before closing connections.</li>
+          <li><strong>Keep-Alive &amp; Client IP Headers:</strong> L7 LBs reuse persistent TCP/TLS connections to backends to cut handshake latency, and inject <span class="term-popover" tabindex="0">X-Forwarded-For<span class="term-popover-box"><strong>X-Forwarded-For (XFF):</strong> HTTP header added by L7 proxies/LBs carrying the original client IP, since the backend's TCP socket only sees the LB's internal IP.</span></span> so backends can log or rate-limit real client IPs.</li>
+        </ul>
+      </section>
+
+      <section id="comparison">
+        <h2>7. Load Balancer vs. Reverse Proxy vs. API Gateway</h2>
+        <p>These three sit in the request path and often overlap, but each has a distinct primary job. <mark class="term-trigger" tabindex="0" role="button" data-term="lb-vs-proxy-gw">How they stack together</mark>.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Component</th>
+                <th>Primary Role</th>
+                <th>Typical Layer</th>
+                <th>Examples</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Load Balancer</strong></td>
+                <td>Distribute traffic across healthy servers for scale and HA</td>
+                <td>L4 or L7</td>
+                <td>AWS NLB/ALB, HAProxy, IPVS</td>
+              </tr>
+              <tr>
+                <td><strong>Reverse Proxy</strong></td>
+                <td>Sit in front of servers for TLS, caching, compression, and security</td>
+                <td>L7</td>
+                <td>NGINX, Caddy, Varnish</td>
+              </tr>
+              <tr>
+                <td><strong>API Gateway</strong></td>
+                <td>Auth (JWT/API keys), rate limiting, schema validation, microservice routing</td>
+                <td>L7 (API-aware)</td>
+                <td>Kong, AWS API Gateway, Envoy</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="checkpoint">
+        <h2>8. Checkpoint (Self-Test)</h2>
+
+        <div class="qa-item">
+          <strong>1. L4 vs. L7:</strong> When would you put an L4 load balancer in front of an L7 load balancer?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              At high scale: an L4 tier (using <span class="term-popover" tabindex="0">DSR<span class="term-popover-box"><strong>Direct Server Return (DSR):</strong> Backend servers reply directly to the client without routing response packets back through the load balancer, doubling outbound throughput.</span></span> or ECMP) handles millions of raw packets per second at wire speed and distributes them across a horizontally scaled fleet of L7 proxies (Envoy/NGINX) that handle TLS, HTTP routing, and auth.
+            </div>
+          </details>
+        </div>
+
+        <div class="qa-item">
+          <strong>2. Algorithms:</strong> Why can Round Robin overload a backend server, and when does Least Connections fix it?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              Round Robin assumes all requests cost equal time. If some requests take 5 ms and others take 10 seconds (reports, WebSockets, heavy DB queries), a server can accumulate slow requests while still receiving its normal share. <strong>Least Connections</strong> routes new requests to whichever server currently has the fewest open connections.
+            </div>
+          </details>
+        </div>
+
+        <div class="qa-item">
+          <strong>3. Sticky Sessions:</strong> Why are sticky sessions an anti-pattern for autoscaling and deployments?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              Sticky sessions store user state in a specific server's memory. If that node crashes or scales in, all pinned users lose their session and reconnect at once, and newly added servers receive little traffic until existing sessions expire. Store session state in a shared cache like Redis instead.
+            </div>
+          </details>
+        </div>
+
+        <div class="qa-item">
+          <strong>4. Eliminating the SPOF:</strong> How do you prevent the load balancer itself from becoming a single point of failure?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              Run multiple load balancers in <strong>Active-Active</strong> mode behind DNS round-robin, Anycast, or BGP <strong>ECMP</strong>, or run an <strong>Active-Passive</strong> pair sharing a virtual IP (VIP) with health checks and automatic failover.
+            </div>
+          </details>
+        </div>
+
+        <div class="qa-item">
+          <strong>5. Connection Draining:</strong> What happens during a rolling deployment if connection draining is disabled?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              The load balancer or orchestrator immediately terminates connections or stops routing to the shutting-down instance, causing in-flight HTTP requests to fail with <code>502 Bad Gateway</code> or connection reset errors. Draining lets active requests finish within a grace timeout while blocking new ones.
+            </div>
+          </details>
+        </div>
+
+        <div class="qa-item">
+          <strong>6. Client IP Visibility:</strong> Behind an L7 load balancer, how does a backend server know the user's real IP?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              Because an L7 LB terminates the client's TCP connection and opens a new one to the backend, the backend sees the LB's IP at the socket layer. The LB appends the client's IP to the <code>X-Forwarded-For</code> (or <code>Forwarded</code>) HTTP header.
+            </div>
+          </details>
+        </div>
+
+        <div class="qa-item">
+          <strong>7. LB vs. API Gateway:</strong> Where do TLS termination, rate limiting, and JWT verification belong in a microservices stack?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              <strong>Load Balancer</strong> handles L4/L7 traffic distribution and TLS termination; <strong>API Gateway</strong> handles cross-cutting API concerns like JWT verification, per-tenant rate limiting, request transformation, and routing to backend microservices.
+            </div>
+          </details>
+        </div>
+      </section>
+
       <nav class="pager" aria-label="Component navigation">
         <a href="cdn-and-edge.html">
           <span class="pager-label">&larr; Previous</span>
@@ -247,6 +372,40 @@
             <blockquote>
               Prefer <strong>stateless app servers + Redis</strong> over sticky sessions: if a pinned server crashes or deploys, sticky users lose their local session and overload the remaining nodes.
             </blockquote>
+          `
+        },
+        "lb-ha": {
+          title: "Load Balancer High Availability & Scaling",
+          html: `
+            <p>A single load balancer limits throughput and creates a Single Point of Failure.</p>
+            <ul>
+              <li><strong>Active-Passive:</strong> Two LBs share one Virtual IP (VIP) via VRRP/keepalived. Only the primary serves traffic; standby takes over on heartbeat failure.</li>
+              <li><strong>Active-Active + ECMP / Anycast:</strong> Multiple L4 LBs advertise the same IP via BGP/ECMP. Network routers hash flows across all healthy LBs, scaling horizontally.</li>
+              <li><strong>Two-tier pattern:</strong> L4 LB tier (ECMP) &rarr; fleet of L7 proxies (Envoy/NGINX) &rarr; backend app servers.</li>
+            </ul>
+          `
+        },
+        "connection-draining": {
+          title: "Connection Draining (Graceful Shutdown)",
+          html: `
+            <p>When a backend is marked for deployment or scale-in, the LB enters a draining window (e.g., 30&ndash;60s):</p>
+            <ul>
+              <li><strong>New requests:</strong> Immediately routed to other healthy backends.</li>
+              <li><strong>In-flight requests:</strong> Allowed to complete normally before the connection is closed.</li>
+              <li><strong>Result:</strong> Zero-downtime deployments with no dropped <code>502</code> responses.</li>
+            </ul>
+          `
+        },
+        "lb-vs-proxy-gw": {
+          title: "How LB, Reverse Proxy & API Gateway Stack",
+          html: `
+            <p>In large systems, requests often pass through these layers in order:</p>
+            <p><code>Client &rarr; L4 Load Balancer &rarr; API Gateway / L7 Reverse Proxy &rarr; Microservices</code></p>
+            <ul>
+              <li><strong>L4 LB:</strong> Absorbs raw TCP volume and spreads connections across stateless L7 gateway nodes.</li>
+              <li><strong>API Gateway:</strong> Enforces auth, rate limits, quotas, and maps paths like <code>/orders/*</code> to the Orders service.</li>
+              <li><strong>Small apps:</strong> A single L7 tool (NGINX, ALB, or Caddy) often acts as both reverse proxy and load balancer.</li>
+            </ul>
           `
         }
       };
