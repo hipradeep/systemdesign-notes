@@ -37,14 +37,13 @@
         <ul class="toc" id="tocList">
           <li><a href="#overview">1. Overview</a></li>
           <li><a href="#resolution">2. Resolution Flow</a></li>
-          <li><a href="#recursive-resolver-section">3. Recursive Resolver</a></li>
-          <li><a href="#records">4. Record Types</a></li>
-          <li><a href="#caching">5. Caching &amp; Intermediate DNS</a></li>
-          <li><a href="#routing">6. Routing &amp; High Availability</a></li>
-          <li><a href="#security-k8s">7. Security &amp; Microservices</a></li>
-          <li><a href="#architecture">8. Full Architecture Picture</a></li>
-          <li><a href="#commands">9. Hands-On Commands</a></li>
-          <li><a href="#checkpoint">10. Checkpoint (Self-Test)</a></li>
+          <li><a href="#records">3. Record Types</a></li>
+          <li><a href="#caching">4. Caching &amp; Intermediate DNS</a></li>
+          <li><a href="#routing">5. Routing &amp; High Availability</a></li>
+          <li><a href="#security-k8s">6. Security &amp; Microservices</a></li>
+          <li><a href="#architecture">7. Full Architecture Picture</a></li>
+          <li><a href="#commands">8. Hands-On Commands</a></li>
+          <li><a href="#checkpoint">9. Checkpoint (Self-Test)</a></li>
         </ul>
         <nav class="phase-nav" aria-label="Components">
           <p class="sidebar-title">Components</p>
@@ -107,73 +106,8 @@
         </ol>
       </section>
 
-      <section id="recursive-resolver-section">
-        <h2>3. Recursive Resolver (DNS Resolver)</h2>
-        <p>
-          Also called a <strong>DNS Resolver</strong>: the middleman server between your device (stub resolver) and the
-          internet's DNS hierarchy. Your browser does not walk the DNS tree itself; it delegates the entire lookup to
-          this resolver.
-        </p>
-
-        <h3>3.1 Where It Runs</h3>
-        <ul>
-          <li><strong>Home Router:</strong> Often acts as a local forwarding resolver on your LAN (e.g., <code>192.168.0.1</code> in <code>ipconfig /all</code>).</li>
-          <li><strong>ISP Resolver:</strong> Provided automatically by your internet service provider.</li>
-          <li><strong>Public Resolvers:</strong> Dedicated Anycast resolvers like Cloudflare (<code>1.1.1.1</code>) or Google (<code>8.8.8.8</code>).</li>
-          <li><strong>Cloud VPC Resolver:</strong> Internal resolver inside AWS/GCP/Azure (e.g., <code>169.254.169.253</code>) that resolves both private VPC zones and public domains.</li>
-        </ul>
-
-        <h3>3.2 Cache Hit vs. Cache Miss Walk</h3>
-        <div class="diagram">
-          <img src="images/dns-recursive-resolver.png"
-            alt="Recursive Resolver flow: 1 recursive query from Device to Recursive Resolver, iterative queries to Root, TLD, and Authoritative NS, then cached IP returned"
-            style="max-width: 100%; height: auto; display: block; margin: 0 auto; border-radius: 2px;" />
-        </div>
-        <ol>
-          <li><strong>Cache Check:</strong> If the resolver already has a valid entry (within <code>TTL</code>), it returns the IP immediately without touching external servers.</li>
-          <li><strong>Root Hint Lookup (<code>.</code>):</strong> On a miss, the resolver uses its built-in Root Hints file (13 hardcoded root IPs served globally via Anycast) and asks a Root server, which returns the <code>.com</code> TLD server IP.</li>
-          <li><strong>TLD Referral (<code>.com</code>):</strong> The resolver asks the <code>.com</code> TLD server, which returns the <code>NS</code> records for <code>example.com</code>'s Authoritative Name Server.</li>
-          <li><strong>Authoritative Answer:</strong> The resolver asks the Authoritative NS, receives the final <code>A</code>/<code>AAAA</code> IP + <code>TTL</code>, caches it, and returns the IP to your device.</li>
-        </ol>
-        <blockquote>
-          Root (.) is the <strong>top-level directory of the entire internet's DNS</strong>: a small global cluster of 13 root server addresses that only answers one question: <em>"Which TLD server handles .com, .org, .in, etc.?"</em> so recursive resolvers know where to go next.
-        </blockquote>
-        <blockquote>
-          <strong>TLD (Top-Level Domain)</strong> is the last segment of a domain name (like <code>.com</code>, <code>.org</code>, or <code>.in</code>): its name servers act like a registry desk answering <em>"Which authoritative name servers manage <code>example.com</code>?"</em>
-        </blockquote>
-
-        <h3>3.3 Recursive vs. Iterative Queries</h3>
-        <div class="table-wrap">
-          <table class="data-table">
-            <thead>
-              <tr><th>Query Type</th><th>Hop</th><th>Behavior</th></tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td><strong>Recursive</strong></td>
-                <td>Device &rarr; Recursive Resolver</td>
-                <td>Client asks once and waits until the resolver returns the final IP (or error).</td>
-              </tr>
-              <tr>
-                <td><strong>Iterative</strong></td>
-                <td>Recursive Resolver &rarr; Root / TLD / Auth NS</td>
-                <td>Each server returns either the final record or a referral to the next server down the tree.</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        <h3>3.4 Why It Matters in System Design</h3>
-        <ul>
-          <li><strong>Shared caching shield:</strong> Millions of users share one ISP/public resolver cache, so 99%+ of lookups never hit your authoritative servers.</li>
-          <li><strong>TTL clamping &amp; slow cutovers:</strong> Some resolvers clamp or ignore very low TTLs (&lt; 60s), leaving stale IPs active during migrations or failover.</li>
-          <li><strong>GeoDNS &amp; ECS accuracy:</strong> Authoritative servers see the <em>resolver's</em> IP, not the user's IP (unless <strong>EDNS Client Subnet / ECS</strong> is enabled), so remote resolvers can cause suboptimal regional routing.</li>
-          <li><strong>Transport encryption:</strong> Modern resolvers support <strong>DoH</strong> (port 443) and <strong>DoT</strong> (port 853) to protect lookup privacy between your device and the resolver.</li>
-        </ul>
-      </section>
-
       <section id="records">
-        <h2>4. Common DNS Record Types</h2>
+        <h2>3. Common DNS Record Types</h2>
         <div class="table-wrap">
           <table class="data-table">
             <thead>
@@ -231,36 +165,36 @@
       </section>
 
       <section id="caching">
-        <h2>5. Caching &amp; Intermediate DNS Concepts</h2>
+        <h2>4. Caching &amp; Intermediate DNS Concepts</h2>
 
-        <h3>5.1 TTL &amp; Stale Caches</h3>
+        <h3>4.1 TTL &amp; Stale Caches</h3>
         <ul>
           <li><strong>TTL (Time To Live):</strong> Controls how long resolvers cache an IP. <mark>High TTL</mark> (e.g., 1 hour) cuts lookup latency and DNS query cost; <mark>low TTL</mark> (e.g., 30–60s) enables faster failover or blue/green traffic shifts.</li>
           <li><strong>Stale Caches on Failover:</strong> Some ISPs and clients ignore very short TTLs or cache aggressively. <mark>Never rely on DNS alone for instant sub-second failover</mark>; pair it with health-checked load balancers or Anycast IPs.</li>
         </ul>
 
-        <h3>5.2 Negative Caching (<code>NXDOMAIN</code>)</h3>
+        <h3>4.2 Negative Caching (<code>NXDOMAIN</code>)</h3>
         <ul>
           <li>When a domain does not exist, authoritative DNS returns <code>NXDOMAIN</code> along with the zone's <code>SOA</code> minimum TTL.</li>
           <li>Recursive resolvers cache that negative result briefly so repeated typos or probes for nonexistent domains do not hammer authoritative servers.</li>
         </ul>
 
-        <h3>5.3 CNAME Chaining &amp; DNS Delegation</h3>
+        <h3>4.3 CNAME Chaining &amp; DNS Delegation</h3>
         <ul>
           <li><strong>CNAME Chaining:</strong> Pointing a <code>CNAME</code> to another <code>CNAME</code> forces the resolver to run multiple sequential lookups, adding latency. Keep chains short or terminate at an <code>A</code>/<code>ALIAS</code> record.</li>
           <li><strong>DNS Delegation:</strong> Delegate a subdomain (e.g., <code>blog.example.com</code>) to a separate team or provider by adding <code>NS</code> records for that subdomain in the parent zone.</li>
         </ul>
 
-        <h3>5.4 Split-Horizon DNS</h3>
+        <h3>4.4 Split-Horizon DNS</h3>
         <ul>
           <li>Returns <mark>different IP addresses depending on who asks</mark>: internal VPC clients resolve <code>api.example.com</code> to a private IP (<code>10.0.1.5</code>), while public internet users resolve the same name to a public load balancer IP.</li>
         </ul>
       </section>
 
       <section id="routing">
-        <h2>6. DNS Routing &amp; High Availability</h2>
+        <h2>5. DNS Routing &amp; High Availability</h2>
 
-        <h3>6.1 DNS-Based Routing Policies</h3>
+        <h3>5.1 DNS-Based Routing Policies</h3>
         <ul>
           <li><strong>Round-Robin DNS:</strong> Returning multiple IPs for one domain spreads load coarsely, but DNS has <mark>no built-in health check</mark> if one IP goes down unless the DNS provider actively probes and removes unhealthy records.</li>
           <li><strong>Weighted Routing:</strong> Splits traffic by percentage (for example, 90% to v1 and 10% to v2) for canary releases or gradual regional migrations.</li>
@@ -269,7 +203,7 @@
           <li><strong>Anycast DNS:</strong> Root servers and major DNS providers advertise the <mark>same IP from dozens of global <span class="term-popover" tabindex="0">POPs<span class="term-popover-box"><strong>POP (Point of Presence):</strong> A regional edge data center located close to users to reduce network latency.</span></span></mark> via <span class="term-popover" tabindex="0">BGP<span class="term-popover-box"><strong>BGP (Border Gateway Protocol):</strong> The internet's routing protocol that steers packets to the nearest healthy network path.</span></span> so queries automatically reach the nearest healthy node.</li>
         </ul>
 
-        <h3>6.2 Multi-Region High Availability</h3>
+        <h3>5.2 Multi-Region High Availability</h3>
         <ul>
           <li><strong>Active-Active:</strong> Multiple regions serve live traffic simultaneously via GeoDNS/latency routing; if one region fails health checks, DNS shifts its share to healthy regions.</li>
           <li><strong>Active-Passive (Failover):</strong> Primary region handles 100% of traffic; DNS health checks detect an outage and switch records to a standby disaster-recovery region.</li>
@@ -278,9 +212,9 @@
       </section>
 
       <section id="security-k8s">
-        <h2>7. DNS Security &amp; Microservices</h2>
+        <h2>6. DNS Security &amp; Microservices</h2>
 
-        <h3>7.1 DNS Security</h3>
+        <h3>6.1 DNS Security</h3>
         <ul>
           <li><strong>Spoofing / Cache Poisoning:</strong> Attackers inject fake DNS records into a resolver's cache to redirect users to malicious IPs.</li>
           <li><strong>DNS Hijacking:</strong> Unauthorized changes at the domain registrar or authoritative DNS level.</li>
@@ -290,7 +224,7 @@
           <li><strong>DNS Amplification DDoS:</strong> Attackers spoof a victim's IP and send small queries (<code>ANY</code> / <code>TXT</code>) to open resolvers, flooding the victim with much larger responses.</li>
         </ul>
 
-        <h3>7.2 Microservices &amp; Kubernetes DNS</h3>
+        <h3>6.2 Microservices &amp; Kubernetes DNS</h3>
         <ul>
           <li><strong>Internal Service Discovery:</strong> Inside Kubernetes, <strong>CoreDNS</strong> resolves service names like <code>orders.prod.svc.cluster.local</code> to a stable <span class="term-popover" tabindex="0">ClusterIP<span class="term-popover-box"><strong>ClusterIP:</strong> An internal virtual IP in Kubernetes that load-balances traffic across all healthy pods behind a Service.</span></span> so pods find each other without hardcoded IPs.</li>
           <li><strong>Headless Services (<code>clusterIP: None</code>):</strong> CoreDNS returns individual Pod IPs directly instead of a single virtual IP, useful for stateful sets (Kafka, Cassandra) where clients connect to specific peers.</li>
@@ -298,7 +232,7 @@
       </section>
 
       <section id="architecture">
-        <h2>8. Full Architecture Picture</h2>
+        <h2>7. Full Architecture Picture</h2>
         <div class="diagram">
           <img src="images/dns-global-architecture.png"
             alt="Global DNS architecture: User -> DNS Resolver -> Authoritative DNS / Global Traffic Manager -> Region A and Region B (CDN/WAF -> Load Balancer -> API Gateway -> App Servers)"
@@ -324,7 +258,7 @@
       </section>
 
       <section id="commands">
-        <h2>9. Hands-On DNS Commands</h2>
+        <h2>8. Hands-On DNS Commands</h2>
         <pre><code># Find IP address of a domain
 nslookup google.com
 
@@ -345,7 +279,7 @@ ipconfig /flushdns</code></pre>
       </section>
 
       <section id="checkpoint">
-        <h2>10. Checkpoint (Self-Test)</h2>
+        <h2>9. Checkpoint (Self-Test)</h2>
 
         <div class="qa-item">
           <strong>1. DNS Basics:</strong> What is DNS, why does it exist, and why do DNS changes take time?
