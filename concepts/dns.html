@@ -67,13 +67,16 @@
       <section id="overview">
         <h2>1. Overview</h2>
         <p>
-          <mark>Computers talk over
-            IP addresses,</mark> while humans remember names. DNS acts as a distributed, hierarchical
-          <mark>phonebook</mark> for
-          the internet. Instead of storing every domain in one giant database, DNS splits responsibility
+          <mark>Computers talk over IP addresses,</mark> while humans remember names. DNS acts as a distributed, hierarchical
+          <mark>phonebook</mark> for the internet. Instead of storing every domain in one giant database, DNS splits responsibility
           across levels (<code>.</code> root, <code>.com</code> TLD, and domain-specific authoritative servers) and
           <mark>caches answers at every hop</mark>.
         </p>
+        <ul>
+          <li><strong>Domain (Root Apex):</strong> The registered base name you own (e.g., <code>example.com</code>).</li>
+          <li><strong>Subdomain:</strong> A prefix under your domain used to separate services or environments (e.g., <code>api.example.com</code>, <code>www.example.com</code>, <code>staging.example.com</code>).</li>
+          <li><strong>FQDN (Fully Qualified Domain Name):</strong> The complete, unambiguous domain path ending with the <mark>root dot</mark> (<code>api.example.com.</code>), read right-to-left during DNS resolution: <code>.</code> (root) &rarr; <code>com</code> (TLD) &rarr; <code>example</code> (domain) &rarr; <code>api</code> (subdomain).</li>
+        </ul>
       </section>
 
       <section id="resolution">
