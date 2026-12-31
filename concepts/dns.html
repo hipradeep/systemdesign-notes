@@ -228,6 +228,11 @@
           title: "1. Local Cache Check: Browser, OS & Hosts File",
           html: `
             <p>Before sending a DNS query to an external DNS resolver, the system checks whether the domain-to-IP mapping is already available locally.</p>
+            <div class="diagram">
+              <img src="images/dns-local-cache.png"
+                alt="Local DNS Cache flow: Browser Cache -> OS DNS Cache -> Hosts File -> DNS Resolver"
+                style="max-width: 100%; height: auto; display: block; margin: 0 auto; border-radius: 2px;" />
+            </div>
             <h3>Resolution Order (Conceptual)</h3>
             <ol>
               <li><strong>Browser DNS Cache:</strong> Checks previously resolved domain names.</li>
