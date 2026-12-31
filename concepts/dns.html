@@ -150,6 +150,11 @@
                 <td>Arbitrary text string</td>
                 <td>Domain ownership verification, SPF, DKIM, DMARC.</td>
               </tr>
+              <tr>
+                <td><code>SOA</code></td>
+                <td>Zone metadata (primary NS, admin email, serial, timers)</td>
+                <td>Marks the authoritative source for a DNS zone and sets the <mark>negative caching TTL</mark> (how long resolvers cache <code>NXDOMAIN</code>).</td>
+              </tr>
             </tbody>
           </table>
         </div>
