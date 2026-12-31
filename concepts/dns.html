@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 
 <head>
@@ -225,15 +225,61 @@
           `
         },
         "local-cache": {
-          title: "Local DNS Cache",
+          title: "1. Local Cache Check: Browser, OS & Hosts File",
           html: `
-            <p>The fastest DNS lookup is the one that never leaves your machine.</p>
-            <h3>Lookup Order</h3>
+            <p>Before sending a DNS query to an external DNS resolver, the system checks whether the domain-to-IP mapping is already available locally.</p>
+            <h3>Resolution Order (Conceptual)</h3>
             <ol>
-              <li><strong>Browser cache:</strong> Chrome/Firefox keep short-lived in-memory DNS entries.</li>
-              <li><strong>OS resolver cache &amp; hosts file:</strong> Checks <code>/etc/hosts</code> (or <code>C:\\Windows\\System32\\drivers\\etc\\hosts</code>) and the OS DNS daemon.</li>
-              <li><strong>Router cache:</strong> Home/office routers often cache DNS answers on the LAN.</li>
+              <li><strong>Browser DNS Cache:</strong> Checks previously resolved domain names.</li>
+              <li><strong>Operating System DNS Cache:</strong> Checks OS-level cached DNS entries.</li>
+              <li><strong>Hosts File:</strong> Checks manually configured hostname mappings.</li>
+              <li><strong>DNS Resolver:</strong> Network-based DNS resolution if no local answer is available.</li>
             </ol>
+            <p><em>Note:</em> Exact lookup order depends on the browser, OS, and resolver configuration (hosts-file processing is generally part of OS name resolution).</p>
+
+            <h3>A. Browser DNS Cache</h3>
+            <ul>
+              <li>Browsers maintain their own in-memory DNS cache with expiration times based on DNS TTL behavior.</li>
+              <li>Avoids unnecessary OS-level DNS resolution (e.g., <code>www.google.com -&gt; 142.250.x.x</code>).</li>
+            </ul>
+
+            <h3>B. Operating System DNS Cache</h3>
+            <p>If the browser cache misses, the OS resolver checks its local DNS cache:</p>
+            <pre><code>ipconfig /displaydns
+ipconfig /flushdns</code></pre>
+            <p>On Linux, caching depends on the configured resolver (such as <code>systemd-resolved</code> or <code>nscd</code>).</p>
+
+            <h3>C. Hosts File</h3>
+            <p>Allows manually mapping domain names to IP addresses without querying external DNS:</p>
+            <ul>
+              <li><strong>Windows:</strong> <code>C:\\Windows\\System32\\drivers\\etc\\hosts</code></li>
+              <li><strong>Linux/macOS:</strong> <code>/etc/hosts</code></li>
+            </ul>
+            <pre><code>127.0.0.1 localhost
+192.168.1.10 myapp.local</code></pre>
+
+            <h3>D. Hit vs. Miss Outcomes</h3>
+            <table class="data-table">
+              <thead>
+                <tr><th>Scenario</th><th>Result</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>Browser cache hit</td><td>Uses cached IP</td></tr>
+                <tr><td>Browser miss, OS cache hit</td><td>OS provides IP</td></tr>
+                <tr><td>Local cache miss, hosts entry exists</td><td>Uses hosts mapping</td></tr>
+                <tr><td>No local answer</td><td>Continues via configured DNS resolver</td></tr>
+              </tbody>
+            </table>
+
+            <h3>System Design: Why This Matters</h3>
+            <ul>
+              <li><strong>Performance &amp; Latency:</strong> Avoids repeated DNS network round-trips.</li>
+              <li><strong>Reduced Traffic:</strong> Fewer queries reach DNS infrastructure.</li>
+              <li><strong>Availability:</strong> Cached entries can remain usable during brief DNS resolver outages (subject to TTL).</li>
+            </ul>
+            <blockquote>
+              <strong>Interview takeaway:</strong> DNS resolution does not necessarily start with a network request. Local caches and hostname mappings are checked first, reducing latency and unnecessary DNS queries.
+            </blockquote>
           `
         },
         "root-server": {
