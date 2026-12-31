@@ -99,7 +99,7 @@
             returns the address of the <code>.com</code> TLD server.</li>
           <li><strong>TLD Name Server (<code>.com</code>):</strong> The <mark class="term-trigger" tabindex="0" role="button" data-term="tld-server">TLD server</mark> points the resolver to the
             authoritative name servers for <code>example.com</code>.</li>
-          <li><strong>Authoritative Name Server:</strong> Returns the actual IP address
+          <li><strong><mark class="term-trigger" tabindex="0" role="button" data-term="authoritative-ns">Authoritative Name Server</mark>:</strong> Returns the actual IP address
             (<code>A</code>/<code>AAAA</code> record) along with a <mark class="term-trigger" tabindex="0" role="button" data-term="ttl"><strong>TTL</strong> (Time To Live)</mark>.</li>
           <li><strong>Cache &amp; Connect:</strong> The resolver caches the answer for <code>TTL</code> seconds, returns
             the IP to the client, and the client opens a TCP/TLS connection to the web server.</li>
@@ -207,6 +207,7 @@
         <ul>
           <li><strong>Active-Active:</strong> Multiple regions serve live traffic simultaneously via GeoDNS/latency routing; if one region fails health checks, DNS shifts its share to healthy regions.</li>
           <li><strong>Active-Passive (Failover):</strong> Primary region handles 100% of traffic; DNS health checks detect an outage and switch records to a standby disaster-recovery region.</li>
+          <li><strong>Failover Limitation:</strong> DNS failover is not instant because resolvers and browsers cache old IPs until TTL expires (and some ISPs ignore short TTLs). Pair DNS failover with Anycast edge proxies for sub-second rerouting.</li>
         </ul>
       </section>
 
@@ -219,6 +220,7 @@
           <li><strong>DNS Hijacking:</strong> Unauthorized changes at the domain registrar or authoritative DNS level.</li>
           <li><strong><mark>DNSSEC</mark>:</strong> Cryptographically signs DNS records with public-key signatures so resolvers verify authenticity (prevents spoofing; does not encrypt traffic).</li>
           <li><strong>DoH / DoT (DNS over HTTPS / TLS):</strong> Encrypts the query between your device and the recursive resolver so ISPs or Wi-Fi observers cannot snoop or tamper with lookups.</li>
+          <li><strong>DNSSEC vs. DoH/DoT:</strong> DNSSEC guarantees <em>integrity</em> (the record was not forged); DoH/DoT guarantees <em>privacy</em> (the lookup is encrypted in transit).</li>
           <li><strong>DNS Amplification DDoS:</strong> Attackers spoof a victim's IP and send small queries (<code>ANY</code> / <code>TXT</code>) to open resolvers, flooding the victim with much larger responses.</li>
         </ul>
 
@@ -252,6 +254,7 @@
             </tbody>
           </table>
         </div>
+        <p>Global traffic management can use DNS-based routing (GeoDNS, latency, weighted) or non-DNS mechanisms such as Anycast BGP and HTTP-level routing.</p>
       </section>
 
       <section id="commands">
@@ -268,7 +271,11 @@ dig google.com NS
 dig www.example.com CNAME
 
 # Trace full iterative resolution from Root (.) -> TLD -> Authoritative
-dig +trace google.com</code></pre>
+dig +trace google.com
+
+# Inspect or clear Windows local OS DNS cache
+ipconfig /displaydns
+ipconfig /flushdns</code></pre>
       </section>
 
       <section id="checkpoint">
@@ -626,6 +633,16 @@ ipconfig /flushdns</code></pre>
               <li><strong>NS (Name Server) records:</strong> Tells the internet which DNS servers are authoritative (source of truth) for a domain (for example, <code>ns1.cloudflare.com</code> or AWS Route 53).</li>
               <li><strong>Referral only:</strong> Replies with the authoritative NS address for <code>example.com</code>, not the final web server IP.</li>
               <li><strong>Real-world delegation:</strong> Updating <code>NS</code> records at your registrar (GoDaddy, Namecheap) to Cloudflare or Route 53 hands over DNS management (<code>A</code>, <code>CNAME</code>, <code>MX</code>, <code>TXT</code>) to that provider.</li>
+            </ul>
+          `
+        },
+        "authoritative-ns": {
+          title: "Authoritative Name Server",
+          html: `
+            <p>The source of truth for a DNS zone (for example, Route 53, Cloudflare, or your registrar's NS). It holds the actual <code>A</code>, <code>AAAA</code>, <code>CNAME</code>, <code>MX</code>, and <code>TXT</code> records for your domain.</p>
+            <ul>
+              <li><strong>Answers directly:</strong> Unlike Root or TLD servers, it does not refer you elsewhere: it returns the final IP address (or <code>CNAME</code>) with a <code>TTL</code>.</li>
+              <li><strong>Zone hosting:</strong> Configured via <code>NS</code> records at your domain registrar.</li>
             </ul>
           `
         },
