@@ -33,9 +33,10 @@
           <li><a href="#overview">1. Overview</a></li>
           <li><a href="#how-it-works">2. Hit vs. Miss Flow</a></li>
           <li><a href="#push-vs-pull">3. Push vs. Pull CDN</a></li>
-          <li><a href="#caching">4. Cache Headers &amp; Invalidation</a></li>
-          <li><a href="#tradeoffs">5. Trade-Offs &amp; Edge Security</a></li>
-          <li><a href="#checkpoint">6. Checkpoint (Self-Test)</a></li>
+          <li><a href="#content-types">4. Types of CDN Content</a></li>
+          <li><a href="#caching">5. Cache Headers &amp; Invalidation</a></li>
+          <li><a href="#tradeoffs">6. Trade-Offs &amp; Edge Security</a></li>
+          <li><a href="#checkpoint">7. Checkpoint (Self-Test)</a></li>
         </ul>
         <nav class="phase-nav" aria-label="Components">
           <p class="sidebar-title">Components</p>
@@ -129,8 +130,55 @@
         </div>
       </section>
 
+      <section id="content-types">
+        <h2>4. Types of CDN Content</h2>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Content Type</th>
+                <th>Examples</th>
+                <th>Caching Suitability</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Static</strong></td>
+                <td>Images, CSS, JS</td>
+                <td><mark>Very high</mark></td>
+              </tr>
+              <tr>
+                <td><strong>Video</strong></td>
+                <td>MP4, streaming segments</td>
+                <td><mark>Very high</mark></td>
+              </tr>
+              <tr>
+                <td><strong>Documents</strong></td>
+                <td>PDF, fonts</td>
+                <td>High</td>
+              </tr>
+              <tr>
+                <td><strong>Dynamic</strong></td>
+                <td>API responses</td>
+                <td>Depends on response</td>
+              </tr>
+              <tr>
+                <td><strong>Personalized</strong></td>
+                <td>User profile, cart</td>
+                <td>Usually not shared</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout callout-warn">
+          <strong class="callout-title">Important</strong>
+          Not every response should be cached. Mark personalized or sensitive payloads with
+          <code>Cache-Control: private, no-store</code> so one user's data is never served to another user from a shared POP.
+        </div>
+      </section>
+
       <section id="caching">
-        <h2>4. Cache Headers, Invalidation &amp; Origin Shield</h2>
+        <h2>5. Cache Headers, Invalidation &amp; Origin Shield</h2>
         <ul>
           <li><strong><mark class="term-trigger" tabindex="0" role="button" data-term="cache-control"><code>Cache-Control</code></mark>:</strong> Controls who can cache and for how long (<code>public</code>, <code>private</code>, <code>max-age</code> for browsers, <code>s-maxage</code> for shared CDN caches, <code>stale-while-revalidate</code>).</li>
           <li><strong><mark class="term-trigger" tabindex="0" role="button" data-term="invalidation">Cache Invalidation</mark>:</strong> Prefer <mark>versioned URLs (cache busting)</mark> like <code>app.a1b2c3.js</code> with long TTLs over manual purge APIs; reserve purge APIs for urgent takedowns (such as blocking a malicious short link).</li>
@@ -139,7 +187,7 @@
       </section>
 
       <section id="tradeoffs">
-        <h2>5. System Design Trade-Offs &amp; Edge Logic</h2>
+        <h2>6. System Design Trade-Offs &amp; Edge Logic</h2>
         <ul>
           <li><strong><mark class="term-trigger" tabindex="0" role="button" data-term="edge-functions">Edge Functions / KV</mark>:</strong> Run lightweight code at the edge (Cloudflare Workers, Lambda@Edge) for A/B testing, auth token checks, or serving URL shortener <code>302</code> redirects in &lt; 10 ms.</li>
           <li><strong>Dynamic vs. Static:</strong> Never cache personalized or sensitive responses (<code>Cache-Control: private, no-store</code>) unless keyed safely by auth/vary headers.</li>
@@ -148,7 +196,7 @@
       </section>
 
       <section id="checkpoint">
-        <h2>6. Checkpoint (Self-Test)</h2>
+        <h2>7. Checkpoint (Self-Test)</h2>
 
         <div class="qa-item">
           <strong>1. Push vs. Pull:</strong> When would you choose a Pull CDN over a Push CDN?
