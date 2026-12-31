@@ -196,15 +196,42 @@
               </tr>
             </thead>
             <tbody>
-              <tr><td><strong>TTL</strong></td><td>How long cached content remains fresh before expiring</td></tr>
-              <tr><td><strong><code>Cache-Control</code></strong></td><td>HTTP header directives controlling who caches and for how long</td></tr>
-              <tr><td><strong><code>ETag</code></strong></td><td>Resource version identifier (hash) used for conditional checks (<code>If-None-Match</code> &rarr; <code>304</code>)</td></tr>
-              <tr><td><strong><code>Last-Modified</code></strong></td><td>Last modification timestamp used for conditional checks (<code>If-Modified-Since</code>)</td></tr>
-              <tr><td><strong>Cache Invalidation</strong></td><td>Marking or removing stale cached content when data updates</td></tr>
-              <tr><td><strong>Cache Purging</strong></td><td>Explicitly evicting cached objects via API before their TTL expires</td></tr>
-              <tr><td><strong>Cache Revalidation</strong></td><td>Checking with origin (via <code>ETag</code>/<code>Last-Modified</code>) whether a stale copy is still valid</td></tr>
-              <tr><td><strong>Cache Key</strong></td><td>Identifier (URL + normalized query/headers) deciding which requests share a cached object</td></tr>
-              <tr><td><strong>Cache Hit Ratio</strong></td><td>Percentage of total requests served directly from cache (<code>hits / total requests</code>)</td></tr>
+              <tr>
+                <td><strong>TTL</strong></td>
+                <td>How long cached content remains fresh before expiring</td>
+              </tr>
+              <tr>
+                <td><strong><code>Cache-Control</code></strong></td>
+                <td>HTTP header directives controlling who caches and for how long</td>
+              </tr>
+              <tr>
+                <td><strong><code>ETag</code></strong></td>
+                <td>Resource version identifier (hash) used for conditional checks (<code>If-None-Match</code> &rarr; <code>304</code>)</td>
+              </tr>
+              <tr>
+                <td><strong><code>Last-Modified</code></strong></td>
+                <td>Last modification timestamp used for conditional checks (<code>If-Modified-Since</code>)</td>
+              </tr>
+              <tr>
+                <td><strong>Cache Invalidation</strong></td>
+                <td>Marking or removing stale cached content when data updates</td>
+              </tr>
+              <tr>
+                <td><strong>Cache Purging</strong></td>
+                <td>Explicitly evicting cached objects via API before their TTL expires</td>
+              </tr>
+              <tr>
+                <td><strong>Cache Revalidation</strong></td>
+                <td>Checking with origin (via <code>ETag</code>/<code>Last-Modified</code>) whether a stale copy is still valid</td>
+              </tr>
+              <tr>
+                <td><strong>Cache Key</strong></td>
+                <td>Identifier (URL + normalized query/headers) deciding which requests share a cached object</td>
+              </tr>
+              <tr>
+                <td><strong>Cache Hit Ratio</strong></td>
+                <td>Percentage of total requests served directly from cache (<code>hits / total requests</code>)</td>
+              </tr>
             </tbody>
           </table>
         </div>
@@ -215,7 +242,7 @@
         <ul>
           <li><strong><mark class="term-trigger" tabindex="0" role="button" data-term="edge-functions">Edge Functions / KV</mark>:</strong> Run lightweight code at the edge (Cloudflare Workers, Lambda@Edge) for A/B testing, auth token checks, or serving URL shortener <code>302</code> redirects in &lt; 10 ms.</li>
           <li><strong>Dynamic vs. Static:</strong> Never cache personalized or sensitive responses (<code>Cache-Control: private, no-store</code>) unless keyed safely by auth/vary headers.</li>
-          <li><strong>Analytics blind spots:</strong> When a CDN caches a <code>302</code> redirect or page, origin servers do not see those hits—emit async edge logs or use <code>max-age=0, s-maxage=...</code> with edge telemetry.</li>
+          <li><strong>Analytics blind spots:</strong> When a CDN caches a <code>302</code> redirect or page, origin servers do not see those hits, so emit async edge logs or use <code>max-age=0, s-maxage=...</code> with edge telemetry.</li>
         </ul>
       </section>
 
