@@ -198,7 +198,12 @@
         "recursive-resolver": {
           title: "Recursive Resolver (DNS Resolver)",
           html: `
-            <p>Also called a <strong>DNS Resolver</strong>: the middleman between your device (stub resolver) and the internet's DNS hierarchy. Common examples: your home router, ISP's DNS, Cloudflare <code>1.1.1.1</code>, Google <code>8.8.8.8</code>, or a cloud VPC resolver.</p>
+            <p>Also called a <strong>DNS Resolver</strong>: the middleman between your device (stub resolver) and the internet's DNS hierarchy. On a cache miss, it walks the DNS hierarchy (Root <code>.</code> &rarr; TLD <code>.com</code> &rarr; Authoritative NS), caches the result for <code>TTL</code> seconds, and returns the final IP to your device. Common examples: your home router, ISP's DNS, Cloudflare <code>1.1.1.1</code>, Google <code>8.8.8.8</code>, or a cloud VPC resolver.</p>
+            <div class="diagram">
+              <img src="images/dns-recursive-resolver.png"
+                alt="Recursive Resolver flow: 1 recursive query from Device to Recursive Resolver, iterative queries to Root, TLD, and Authoritative NS, then cached IP returned"
+                style="max-width: 100%; height: auto; display: block; margin: 0 auto; border-radius: 2px;" />
+            </div>
             <h3>1. Recursive vs. Iterative</h3>
             <ul>
               <li><strong>Client &rarr; Resolver (Recursive):</strong> Your browser asks once for the final IP and waits for the complete answer.</li>
