@@ -62,15 +62,22 @@
       <section id="overview">
         <h2>1. Overview</h2>
         <p>
-          Instead of every user in Tokyo or London waiting on a cross-continent round-trip to a single origin server in
-          US-East (~150 ms RTT), a <mark>CDN (Content Delivery Network)</mark> serves static assets, media, and
-          cacheable responses from a nearby edge node in <mark>&lt; 10 ms</mark>.
+          A <mark>Content Delivery Network (CDN)</mark> is a globally distributed network of servers called
+          <span class="term-popover" tabindex="0">Points of Presence (POPs)<span class="term-popover-box"><strong>POP (Point of Presence):</strong> A regional edge data center located close to users to minimize network distance.</span></span>
+          that cache and deliver content closer to end users (serving local hits in <mark>&lt; 10 ms</mark> instead of a ~150 ms cross-continent round-trip, while terminating <span class="term-popover" tabindex="0">TLS<span class="term-popover-box"><strong>TLS (Transport Layer Security):</strong> Cryptographic protocol behind HTTPS that encrypts traffic and verifies server identity using certificates.</span></span> nearby).
         </p>
-        <ul>
-          <li><strong>Lower latency:</strong> Terminates <span class="term-popover" tabindex="0">TLS<span class="term-popover-box"><strong>TLS (Transport Layer Security):</strong> Cryptographic protocol behind HTTPS that encrypts traffic and verifies server identity using certificates.</span></span> and serves cached responses from the nearest <span class="term-popover" tabindex="0">POP<span class="term-popover-box"><strong>POP (Point of Presence):</strong> A regional edge data center located close to users to minimize network distance.</span></span>.</li>
-          <li><strong>Origin offload:</strong> Absorbs 90%+ of read traffic and egress bandwidth so origin servers and databases stay small.</li>
-          <li><strong>DDoS &amp; WAF shield:</strong> Absorbs volumetric traffic spikes and filters malicious requests before they reach your VPC.</li>
-        </ul>
+        <p>
+          <mark>Edge Computing</mark> extends this concept by allowing lightweight application logic to execute closer
+          to users instead of sending every request to the central origin infrastructure.
+        </p>
+        <h3>Primary Objectives</h3>
+        <ol>
+          <li><strong>Reduce network latency:</strong> Serve cached content and terminate TLS from the nearest POP.</li>
+          <li><strong>Reduce load on origin servers:</strong> Absorb 90%+ of read traffic before it reaches origin APIs or databases.</li>
+          <li><strong>Improve application availability:</strong> Keep serving cached content and absorb DDoS/WAF spikes even when origin is stressed.</li>
+          <li><strong>Reduce bandwidth consumption:</strong> Offload heavy egress (images, video, JS/CSS) from central infrastructure.</li>
+          <li><strong>Improve global content delivery performance:</strong> Deliver consistent speed across regions worldwide.</li>
+        </ol>
       </section>
 
       <section id="how-it-works">
