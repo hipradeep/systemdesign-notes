@@ -41,6 +41,7 @@
         </ul>
         <nav class="phase-nav" aria-label="All phases">
           <p class="sidebar-title">All Phases</p>
+          <a href="requirements-and-estimation.html"><span>Requirements &amp; Math</span><span class="pnum">00</span></a>
           <a href="http-and-protocol.html"><span>HTTP, URL &amp; Protocol</span><span class="pnum">01</span></a>
           <a href="short-code-generation.html"><span>Short Codes &amp; Key Space</span><span class="pnum">02</span></a>
           <a class="current" href="storage-and-partitioning.html"><span>Storage &amp; Partitioning</span><span class="pnum">03</span></a>
@@ -85,11 +86,11 @@
       </section>
 
       <section id="schema">
-        <h2>1. Schema &amp; Collation Traps</h2>
+        <h2>1. Schema &amp; <mark class="term-trigger" tabindex="0" role="button" data-term="collation-trap">Collation Traps</mark></h2>
         <p>
           A short code is a case-sensitive identifier. MySQL's default collation (<code>utf8mb4_0900_ai_ci</code>) is
-          case-insensitive and accent-insensitive—so <code>AbC123</code> and <code>abc123</code> will violate a unique
-          index and get treated as the same key. That silently breaks Base62 code space and randomizes which link wins.
+          case-insensitive and accent-insensitive—so <mark><code>AbC123</code> and <code>abc123</code> will collide in a unique index</mark>
+          and get treated as the same key. Always use binary collation (<code>utf8mb4_bin</code> or Postgres <code>COLLATE "C"</code>).
         </p>
 
         <pre><code>-- PostgreSQL: use C collation (binary) for short_code
@@ -128,11 +129,11 @@ CREATE INDEX idx_owner_created ON urls (owner_id, created_at DESC);
       </section>
 
       <section id="engines">
-        <h2>2. Storage Engines: B-Tree vs LSM-Tree</h2>
+        <h2>2. Storage Engines: <mark class="term-trigger" tabindex="0" role="button" data-term="btree-vs-lsm">B-Tree vs LSM-Tree</mark></h2>
         <p>
           The redirect workload is a point lookup by short code with very high read:write ratio. But writes are inserts of
           random keys, which is the worst case for a traditional B-Tree index. The two major engine families trade off
-          differently.
+          differently (using a <span class="term-popover" tabindex="0">WAL<span class="term-popover-box"><strong>WAL (Write-Ahead Log):</strong> Append-only log written before modifying data pages or memtables so crashes can replay uncommitted changes.</span></span> and, for LSMs, <span class="term-popover" tabindex="0">Bloom filters<span class="term-popover-box"><strong>Bloom Filter:</strong> Compact probabilistic bitset that tells an LSM reader whether a key is <em>definitely not</em> in an SSTable, avoiding wasted disk reads.</span></span>).
         </p>
 
         <div class="diagram">            B-TREE (PostgreSQL / InnoDB)              LSM-TREE (RocksDB / Cassandra / ScyllaDB)
@@ -175,8 +176,8 @@ CREATE INDEX idx_owner_created ON urls (owner_id, created_at DESC);
       <section id="sharding">
         <h2>3. Sharding &amp; Partitioning</h2>
         <p>
-          The primary access pattern is point lookup by <code>short_code</code>: sharding on a hash of
-          <code>(domain_id, short_code)</code> spreads load evenly and makes redirects touch exactly one shard.
+          The primary access pattern is point lookup by <code>short_code</code>: <mark>sharding on a hash of
+          <code>(domain_id, short_code)</code> spreads load evenly</mark> and makes redirects touch exactly one shard.
         </p>
 
         <h3>The secondary-access problem</h3>
@@ -186,22 +187,22 @@ CREATE INDEX idx_owner_created ON urls (owner_id, created_at DESC);
         </p>
         <ol>
           <li><strong>Scatter-gather:</strong> query all shards in parallel and merge. Simple, but latency grows with shard count and fans out load on every dashboard request.</li>
-          <li><strong>Global secondary index (GSI) / denormalized owner table:</strong> maintain a second table/collection keyed by <code>owner_id</code> (or shard a separate "link ids by owner" index by <code>owner_id</code>). Dashboard reads hit one shard; creation dual-writes both tables (or uses an outbox for async indexing).</li>
+          <li><strong><span class="term-popover" tabindex="0">Global secondary index (GSI)<span class="term-popover-box"><strong>GSI:</strong> A separate index/table partitioned by a different key (<code>owner_id</code>) than the base table (<code>short_code</code>), usually updated asynchronously via CDC.</span></span> / denormalized owner table:</strong> maintain a second table/collection keyed by <code>owner_id</code> (or shard a separate "link ids by owner" index by <code>owner_id</code>). Dashboard reads hit one shard; creation dual-writes both tables (or uses an outbox for async indexing).</li>
           <li><strong>Shard by owner:</strong> all links belong to one owner, so owner queries are single-shard—but redirects by code need a global code→owner mapping, which just moves the scatter problem to the hottest path. Almost always the wrong trade.</li>
         </ol>
 
         <div class="callout">
           <strong class="callout-title">Dual-Write Failure Modes</strong>
           If you write the main <code>urls</code> table and the owner index separately, a crash between writes creates an
-          inconsistent view. Prefer a transactional outbox or change-data-capture (CDC) stream into the owner index, with
+          inconsistent view. Prefer a transactional outbox or <span class="term-popover" tabindex="0">change-data-capture (CDC)<span class="term-popover-box"><strong>CDC (Change Data Capture):</strong> Streams committed database row changes (via binlog/WAL) to downstream indexes or caches without dual-write races.</span></span> stream into the owner index, with
           idempotent upserts and a rebuild path. Accumulate the real owner listing from the secondary store, but treat the
           primary key lookup as the source of truth for redirects.
         </div>
 
-        <h3>Consistent hashing &amp; virtual nodes</h3>
+        <h3><mark class="term-trigger" tabindex="0" role="button" data-term="consistent-hashing">Consistent hashing &amp; virtual nodes</mark></h3>
         <p>
-          Simple <code>hash(key) % N</code> remaps almost every key when N changes. Consistent hashing places each shard at
-          multiple points on a hash ring; adding/removing a shard only moves keys in the adjacent arcs. Virtual nodes
+          Simple <code>hash(key) % N</code> remaps almost every key when N changes. <mark>Consistent hashing places each shard at
+          multiple points on a hash ring</mark>; adding/removing a shard only moves keys in the adjacent arcs. Virtual nodes
           (e.g., 100–200 per physical shard) smooth load distribution and shrink movement further.
         </p>
         <div class="diagram">              hash ring (0 .. 2^32-1)
@@ -225,7 +226,7 @@ CREATE INDEX idx_owner_created ON urls (owner_id, created_at DESC);
           add write pressure to the hottest lookup—do this lazily and asynchronously.
         </p>
         <ul>
-          <li><strong>Lazy expiration on read:</strong> the redirect path checks <code>expires_at</code> (or the cached expiry) and returns <code>410 Gone</code>. Optionally enqueue an async delete event; never synchronously delete from the GET hot path unless the store's native TTL does it efficiently.</li>
+          <li><strong><mark class="term-trigger" tabindex="0" role="button" data-term="lazy-expiry">Lazy expiration on read</mark>:</strong> the redirect path checks <code>expires_at</code> (or the cached expiry) and returns <code>410 Gone</code>. Optionally enqueue an async delete event; <mark>never synchronously delete from the GET hot path</mark> unless the store's native TTL does it efficiently.</li>
           <li><strong>Native TTL:</strong> DynamoDB TTL, Cassandra <code>default_time_to_live</code>, or Redis TTL for cached rows; databases handle reclamation in background compaction/sweeps. Remember TTL deletion is not immediate—always check expiry semantics at read time.</li>
           <li><strong>Time partitioning:</strong> partition the table by creation month; dropping/archiving old partitions is O(1) metadata work instead of billions of row deletes.</li>
           <li><strong>Cold archival:</strong> export expired/revoked rows to object storage (Parquet in S3/GCS) for compliance and analytics before dropping them. Keep a tombstone or status flag so takedowns remain permanent.</li>
@@ -353,7 +354,86 @@ CREATE INDEX idx_owner_created ON urls (owner_id, created_at DESC);
     </main>
   </div>
 
+  <div class="drawer-backdrop" id="drawerBackdrop"></div>
+  <aside class="detail-drawer" id="detailDrawer" aria-hidden="true" aria-labelledby="drawerTitle">
+    <div class="detail-drawer-header">
+      <h2 class="detail-drawer-title" id="drawerTitle">Details</h2>
+      <button class="btn" id="drawerClose" type="button" aria-label="Close details">Close &times;</button>
+    </div>
+    <div class="detail-drawer-body" id="drawerBody"></div>
+  </aside>
+
   <script src="../assets/app.js"></script>
   <script src="../assets/storage-and-partitioning.js"></script>
+  <script>
+    (function () {
+      const DETAILS = {
+        "collation-trap": {
+          title: "Case-Sensitive Collation Trap",
+          html: `
+            <p>Base62 distinguishes <code>A</code> and <code>a</code>. Default MySQL collations (<code>utf8mb4_0900_ai_ci</code>) do not.</p>
+            <ul>
+              <li><strong>Symptom:</strong> Creating <code>/promo</code> fails with duplicate-key error because <code>/Promo</code> already exists.</li>
+              <li><strong>Fix:</strong> Use <code>utf8mb4_bin</code> (MySQL) or <code>COLLATE "C"</code> (PostgreSQL) on the column and unique index.</li>
+            </ul>
+          `
+        },
+        "btree-vs-lsm": {
+          title: "B-Tree vs. LSM-Tree Choice",
+          html: `
+            <ul>
+              <li><strong>B-Tree (PostgreSQL / InnoDB):</strong> Predictable point-read latency (2–4 page hops), great for v1/v2 when working set fits in RAM. Random inserts cause page splits.</li>
+              <li><strong>LSM-Tree (RocksDB / Cassandra):</strong> Fast sequential writes via WAL + memtable, ideal for massive write ingest, but compaction can add read tail latency.</li>
+            </ul>
+          `
+        },
+        "consistent-hashing": {
+          title: "Consistent Hashing & Virtual Nodes",
+          html: `
+            <p>Unlike <code>hash(key) % N</code> (which reshuffles nearly 100% of keys when adding a shard), consistent hashing only moves <code>~1/N</code> of keys.</p>
+            <blockquote>Use <strong>100–200 virtual nodes per physical shard</strong> so key distribution stays balanced even with few shards.</blockquote>
+          `
+        },
+        "lazy-expiry": {
+          title: "Lazy Expiration vs. Sync Delete",
+          html: `
+            <p>Never run <code>DELETE FROM urls</code> synchronously inside <code>GET /{code}</code>.</p>
+            <ul>
+              <li>Return <code>410 Gone</code> (and cache the negative response briefly) so crawler storms on expired links don't hammer the primary DB.</li>
+              <li>Reclaim space asynchronously via background sweeps, native TTL, or dropping old monthly partitions.</li>
+            </ul>
+          `
+        }
+      };
+      const drawer = document.getElementById("detailDrawer");
+      const backdrop = document.getElementById("drawerBackdrop");
+      const titleEl = document.getElementById("drawerTitle");
+      const bodyEl = document.getElementById("drawerBody");
+      const closeBtn = document.getElementById("drawerClose");
+      function openDrawer(k) {
+        const d = DETAILS[k];
+        if (!d) return;
+        titleEl.textContent = d.title;
+        bodyEl.innerHTML = d.html;
+        drawer.classList.add("open");
+        backdrop.classList.add("open");
+        drawer.setAttribute("aria-hidden", "false");
+      }
+      function closeDrawer() {
+        drawer.classList.remove("open");
+        backdrop.classList.remove("open");
+        drawer.setAttribute("aria-hidden", "true");
+      }
+      document.querySelectorAll(".term-trigger").forEach(function (el) {
+        el.addEventListener("click", function () { openDrawer(el.getAttribute("data-term")); });
+        el.addEventListener("keydown", function (e) {
+          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openDrawer(el.getAttribute("data-term")); }
+        });
+      });
+      closeBtn.addEventListener("click", closeDrawer);
+      backdrop.addEventListener("click", closeDrawer);
+      document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeDrawer(); });
+    })();
+  </script>
 </body>
 </html>

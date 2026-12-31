@@ -62,6 +62,7 @@
         </ul>
         <nav class="phase-nav" aria-label="All phases">
           <p class="sidebar-title">All Phases</p>
+          <a href="requirements-and-estimation.html"><span>Requirements &amp; Math</span><span class="pnum">00</span></a>
           <a class="current" href="http-and-protocol.html"><span>HTTP, URL &amp; Protocol</span><span class="pnum">01</span></a>
           <a href="short-code-generation.html"><span>Short Codes &amp; Key Space</span><span class="pnum">02</span></a>
           <a href="storage-and-partitioning.html"><span>Storage &amp; Partitioning</span><span class="pnum">03</span></a>
@@ -106,7 +107,7 @@
       </section>
 
       <section id="url-anatomy">
-        <h2>1. URL Anatomy, Parsing &amp; Security Boundaries (RFC 3986)</h2>
+        <h2>1. URL Anatomy, Parsing &amp; Security Boundaries (<span class="term-popover" tabindex="0">RFC 3986<span class="term-popover-box"><strong>RFC 3986:</strong> The internet standard defining URI syntax (scheme, authority, path, query, fragment) and percent-encoding rules.</span></span>)</h2>
         <p>Every incoming URL follows the RFC 3986 generic syntax:</p>
         <pre><code>https://user:pass@example.com:8443/path/to/page?a=1&amp;b=2#section
 \___/   \_______/ \_________/ \__/ \___________/ \_____/ \_____/
@@ -114,20 +115,20 @@ scheme  userinfo     host     port     path       query  fragment</code></pre>
 
         <h3 id="validation-rules">1.1 Validation Rules (What Must Be Rejected)</h3>
         <p>
-          Never validate URLs with a naive regex. Always parse with a strict standards-compliant parser
+          <mark>Never validate URLs with a naive regex.</mark> Always parse with a strict standards-compliant parser
           (<code>urllib.parse</code>, <code>java.net.URI</code>, Go <code>net/url</code>, or WHATWG <code>new URL()</code>), then enforce four boundaries:
         </p>
         <ol>
           <li>
             <strong>Strict Scheme Allowlist (<code>http</code>, <code>https</code> only):</strong>
             Reject <code>javascript:alert(1)</code>, <code>data:text/html,...</code>, and <code>file:///etc/passwd</code>.
-            Allowing arbitrary schemes turns your shortener into an XSS or phishing payload launcher.
+            Allowing arbitrary schemes turns your shortener into an <span class="term-popover" tabindex="0">XSS<span class="term-popover-box"><strong>XSS (Cross-Site Scripting):</strong> Executing attacker-supplied JavaScript in a victim's browser, e.g., via a <code>javascript:</code> redirect target.</span></span> or phishing payload launcher.
           </li>
           <li>
-            <strong>Host Presence &amp; SSRF Protection:</strong>
+            <strong>Host Presence &amp; <mark class="term-trigger" tabindex="0" role="button" data-term="ssrf-rebinding">SSRF Protection</mark>:</strong>
             If your backend fetches the destination URL (for OpenGraph previews, page titles, or malware inspection),
             attackers can submit <code>http://169.254.169.254/latest/meta-data/</code> or <code>http://127.0.0.1:8080/admin</code>.
-            Resolve DNS at fetch time and block private/internal IP ranges <strong>after resolution</strong>:
+            Resolve DNS at fetch time and <mark>block private/internal IP ranges after resolution</mark>:
             <code>10.0.0.0/8</code>, <code>172.16.0.0/12</code>, <code>192.168.0.0/16</code>, <code>127.0.0.0/8</code>, <code>169.254.0.0/16</code>, and IPv6 <code>::1</code> / <code>fc00::/7</code>.
           </li>
           <li>
@@ -220,7 +221,7 @@ scheme  userinfo     host     port     path       query  fragment</code></pre>
       <section id="redirect-semantics">
         <h2>2. HTTP Redirect Semantics &amp; Caching Mechanics</h2>
 
-        <h3 id="status-codes">2.1 <code>301</code> vs <code>302</code> vs <code>307</code> vs <code>308</code></h3>
+        <h3 id="status-codes">2.1 <mark class="term-trigger" tabindex="0" role="button" data-term="redirect-codes">301 vs 302 vs 307 vs 308</mark></h3>
         <div class="table-wrap">
           <table class="data-table">
             <thead>
@@ -356,7 +357,7 @@ Cache-Control: public, max-age=0, s-maxage=600</code></pre>
               <tr>
                 <td><strong>N:1 Isolation</strong><br />(distinct code per creation)</td>
                 <td>Full tenant isolation, independent TTLs, per-campaign analytics</td>
-                <td>Slightly more rows; duplicate retries handled via <code>Idempotency-Key</code> instead of URL deduplication.</td>
+                <td>Slightly more rows; duplicate retries handled via <mark class="term-trigger" tabindex="0" role="button" data-term="idempotency-key"><code>Idempotency-Key</code></mark> instead of URL deduplication.</td>
               </tr>
             </tbody>
           </table>
@@ -414,9 +415,9 @@ Content-Type: application/json
       </section>
 
       <nav class="pager" aria-label="Phase navigation">
-        <a href="index.html">
-          <span class="pager-label">&larr; Hub</span>
-          <span class="pager-title">All Phases &amp; Roadmap</span>
+        <a href="requirements-and-estimation.html">
+          <span class="pager-label">&larr; Previous</span>
+          <span class="pager-title">Requirements &amp; Capacity Estimation</span>
         </a>
         <a class="next" href="short-code-generation.html">
           <span class="pager-label">Next &rarr;</span>
@@ -426,7 +427,82 @@ Content-Type: application/json
     </main>
   </div>
 
+  <div class="drawer-backdrop" id="drawerBackdrop"></div>
+  <aside class="detail-drawer" id="detailDrawer" aria-hidden="true" aria-labelledby="drawerTitle">
+    <div class="detail-drawer-header">
+      <h2 class="detail-drawer-title" id="drawerTitle">Details</h2>
+      <button class="btn" id="drawerClose" type="button" aria-label="Close details">Close &times;</button>
+    </div>
+    <div class="detail-drawer-body" id="drawerBody"></div>
+  </aside>
+
   <script src="../assets/app.js"></script>
   <script src="../assets/http-and-protocol.js"></script>
+  <script>
+    (function () {
+      const DETAILS = {
+        "ssrf-rebinding": {
+          title: "SSRF & DNS Rebinding Defense",
+          html: `
+            <p><strong>Server-Side Request Forgery (SSRF)</strong> tricks your link-preview fetcher into probing internal metadata IPs (<code>169.254.169.254</code>) or VPC services.</p>
+            <ul>
+              <li><strong>Validate resolved IP at connect time:</strong> Check the actual socket IP, not the hostname string (blocks <code>127.0.0.1.nip.io</code> and hex/octal IPs).</li>
+              <li><strong>Re-check on redirects:</strong> Disable auto-follow redirects or validate each hop's resolved IP.</li>
+              <li><strong>Network isolation:</strong> Run preview fetchers in an isolated egress-only subnet with no access to internal VPC CIDRs or cloud metadata endpoints.</li>
+            </ul>
+          `
+        },
+        "redirect-codes": {
+          title: "301 vs 302 vs 307 vs 308",
+          html: `
+            <ul>
+              <li><strong>301 / 308 (Permanent):</strong> Browsers cache indefinitely. Future clicks skip your servers, breaking analytics and instant takedowns.</li>
+              <li><strong>302 / 307 (Temporary):</strong> Browsers hit your server/CDN on every click unless overridden by <code>Cache-Control</code>.</li>
+              <li><strong>307 / 308:</strong> Preserve HTTP method (<code>POST</code> stays <code>POST</code>); <code>301/302</code> may rewrite <code>POST</code> to <code>GET</code>.</li>
+            </ul>
+            <blockquote>Default to <strong>302 Found</strong> with <code>Cache-Control: public, max-age=0, s-maxage=600</code> so CDN edges cache while browsers still report clicks.</blockquote>
+          `
+        },
+        "idempotency-key": {
+          title: "Idempotency-Key on Link Creation",
+          html: `
+            <p>Network retries on <code>POST /api/v1/links</code> can create duplicate short codes if the first response was lost in flight.</p>
+            <ul>
+              <li>Clients send a UUID in <code>Idempotency-Key</code>.</li>
+              <li>Server stores <code>(owner_id, idempotency_key) &rarr; created_short_code</code> for 24h and replays the original response on retry.</li>
+            </ul>
+          `
+        }
+      };
+      const drawer = document.getElementById("detailDrawer");
+      const backdrop = document.getElementById("drawerBackdrop");
+      const titleEl = document.getElementById("drawerTitle");
+      const bodyEl = document.getElementById("drawerBody");
+      const closeBtn = document.getElementById("drawerClose");
+      function openDrawer(k) {
+        const d = DETAILS[k];
+        if (!d) return;
+        titleEl.textContent = d.title;
+        bodyEl.innerHTML = d.html;
+        drawer.classList.add("open");
+        backdrop.classList.add("open");
+        drawer.setAttribute("aria-hidden", "false");
+      }
+      function closeDrawer() {
+        drawer.classList.remove("open");
+        backdrop.classList.remove("open");
+        drawer.setAttribute("aria-hidden", "true");
+      }
+      document.querySelectorAll(".term-trigger").forEach(function (el) {
+        el.addEventListener("click", function () { openDrawer(el.getAttribute("data-term")); });
+        el.addEventListener("keydown", function (e) {
+          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openDrawer(el.getAttribute("data-term")); }
+        });
+      });
+      closeBtn.addEventListener("click", closeDrawer);
+      backdrop.addEventListener("click", closeDrawer);
+      document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeDrawer(); });
+    })();
+  </script>
 </body>
 </html>
