@@ -110,33 +110,65 @@
       <section id="recursive-resolver-section">
         <h2>3. Recursive Resolver (DNS Resolver)</h2>
         <p>
-          Also called a <strong>DNS Resolver</strong>: the middleman between your device (stub resolver) and the
-          internet's DNS hierarchy. On a cache miss, it walks the DNS hierarchy (Root <code>.</code> &rarr; TLD
-          <code>.com</code> &rarr; Authoritative NS), caches the result for <code>TTL</code> seconds, and returns the
-          final IP to your device. Common examples: your home router, ISP's DNS, Cloudflare <code>1.1.1.1</code>,
-          Google <code>8.8.8.8</code>, or a cloud VPC resolver.
+          Also called a <strong>DNS Resolver</strong>: the middleman server between your device (stub resolver) and the
+          internet's DNS hierarchy. Your browser does not walk the DNS tree itself; it delegates the entire lookup to
+          this resolver.
         </p>
+
+        <h3>3.1 Where It Runs</h3>
+        <ul>
+          <li><strong>Home Router:</strong> Often acts as a local forwarding resolver on your LAN (e.g., <code>192.168.0.1</code> in <code>ipconfig /all</code>).</li>
+          <li><strong>ISP Resolver:</strong> Provided automatically by your internet service provider.</li>
+          <li><strong>Public Resolvers:</strong> Dedicated Anycast resolvers like Cloudflare (<code>1.1.1.1</code>) or Google (<code>8.8.8.8</code>).</li>
+          <li><strong>Cloud VPC Resolver:</strong> Internal resolver inside AWS/GCP/Azure (e.g., <code>169.254.169.253</code>) that resolves both private VPC zones and public domains.</li>
+        </ul>
+
+        <h3>3.2 Cache Hit vs. Cache Miss Walk</h3>
         <div class="diagram">
           <img src="images/dns-recursive-resolver.png"
             alt="Recursive Resolver flow: 1 recursive query from Device to Recursive Resolver, iterative queries to Root, TLD, and Authoritative NS, then cached IP returned"
             style="max-width: 100%; height: auto; display: block; margin: 0 auto; border-radius: 2px;" />
         </div>
-        <h3>Recursive vs. Iterative Queries</h3>
-        <ul>
-          <li><strong>Client &rarr; Resolver (Recursive):</strong> Your browser asks once for the final IP and waits for the complete answer.</li>
-          <li><strong>Resolver &rarr; Hierarchy (Iterative):</strong> On a cache miss, the resolver walks the tree step by step: Root (<code>.</code>) &rarr; TLD (<code>.com</code>) &rarr; Authoritative NS (Name Server) &rarr; returns IP + <code>TTL</code>.</li>
-        </ul>
+        <ol>
+          <li><strong>Cache Check:</strong> If the resolver already has a valid entry (within <code>TTL</code>), it returns the IP immediately without touching external servers.</li>
+          <li><strong>Root Hint Lookup (<code>.</code>):</strong> On a miss, the resolver uses its built-in Root Hints file (13 hardcoded root IPs served globally via Anycast) and asks a Root server, which returns the <code>.com</code> TLD server IP.</li>
+          <li><strong>TLD Referral (<code>.com</code>):</strong> The resolver asks the <code>.com</code> TLD server, which returns the <code>NS</code> records for <code>example.com</code>'s Authoritative Name Server.</li>
+          <li><strong>Authoritative Answer:</strong> The resolver asks the Authoritative NS, receives the final <code>A</code>/<code>AAAA</code> IP + <code>TTL</code>, caches it, and returns the IP to your device.</li>
+        </ol>
         <blockquote>
           Root (.) is the <strong>top-level directory of the entire internet's DNS</strong>: a small global cluster of 13 root server addresses that only answers one question: <em>"Which TLD server handles .com, .org, .in, etc.?"</em> so recursive resolvers know where to go next.
         </blockquote>
         <blockquote>
           <strong>TLD (Top-Level Domain)</strong> is the last segment of a domain name (like <code>.com</code>, <code>.org</code>, or <code>.in</code>): its name servers act like a registry desk answering <em>"Which authoritative name servers manage <code>example.com</code>?"</em>
         </blockquote>
-        <h3>Why It Matters in System Design</h3>
+
+        <h3>3.3 Recursive vs. Iterative Queries</h3>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr><th>Query Type</th><th>Hop</th><th>Behavior</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Recursive</strong></td>
+                <td>Device &rarr; Recursive Resolver</td>
+                <td>Client asks once and waits until the resolver returns the final IP (or error).</td>
+              </tr>
+              <tr>
+                <td><strong>Iterative</strong></td>
+                <td>Recursive Resolver &rarr; Root / TLD / Auth NS</td>
+                <td>Each server returns either the final record or a referral to the next server down the tree.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>3.4 Why It Matters in System Design</h3>
         <ul>
-          <li><strong>Shared caching shield:</strong> Millions of users share one ISP/public resolver cache, so most lookups never hit your authoritative servers.</li>
-          <li><strong>Slow cutovers:</strong> Some resolvers clamp or ignore very low TTLs (&lt; 60s), leaving stale IPs active during migrations or failover.</li>
-          <li><strong>GeoDNS accuracy:</strong> Authoritative servers see the <em>resolver's</em> IP, not the user's IP (unless EDNS Client Subnet is passed), so remote resolvers can cause suboptimal regional routing.</li>
+          <li><strong>Shared caching shield:</strong> Millions of users share one ISP/public resolver cache, so 99%+ of lookups never hit your authoritative servers.</li>
+          <li><strong>TTL clamping &amp; slow cutovers:</strong> Some resolvers clamp or ignore very low TTLs (&lt; 60s), leaving stale IPs active during migrations or failover.</li>
+          <li><strong>GeoDNS &amp; ECS accuracy:</strong> Authoritative servers see the <em>resolver's</em> IP, not the user's IP (unless <strong>EDNS Client Subnet / ECS</strong> is enabled), so remote resolvers can cause suboptimal regional routing.</li>
+          <li><strong>Transport encryption:</strong> Modern resolvers support <strong>DoH</strong> (port 443) and <strong>DoT</strong> (port 853) to protect lookup privacy between your device and the resolver.</li>
         </ul>
       </section>
 
