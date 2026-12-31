@@ -67,7 +67,7 @@
       <section id="overview">
         <h2>1. Overview</h2>
         <p>
-          <mark>Computers talk over IP addresses,</mark> while humans remember names. DNS acts as a distributed, hierarchical
+          Computers talk over <mark class="term-trigger" tabindex="0" role="button" data-term="ipv4-vs-ipv6">IP addresses</mark>, while humans remember names. DNS acts as a distributed, hierarchical
           <mark>phonebook</mark> for the internet. Instead of storing every domain in one giant database, DNS splits responsibility
           across levels (<code>.</code> root, <code>.com</code> TLD, and domain-specific authoritative servers) and
           <mark>caches answers at every hop</mark>.
@@ -398,6 +398,27 @@
   <script>
     (function () {
       const DETAILS = {
+        "ipv4-vs-ipv6": {
+          title: "IPv4 vs. IPv6",
+          html: `
+            <p>Every server on the internet is identified by an IP address. DNS maps domain names to IPv4 (<code>A</code>) and IPv6 (<code>AAAA</code>) addresses.</p>
+            <table class="data-table">
+              <thead>
+                <tr><th>Property</th><th>IPv4</th><th>IPv6</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><strong>Size</strong></td><td>32-bit (4 bytes)</td><td>128-bit (16 bytes)</td></tr>
+                <tr><td><strong>Format</strong></td><td>Dotted decimal (<code>93.184.216.34</code>)</td><td>Hexadecimal (<code>2606:2800:220:1::...</code>)</td></tr>
+                <tr><td><strong>Total Addresses</strong></td><td>~4.3 billion (exhausted)</td><td>~3.4 &times; 10<sup>38</sup></td></tr>
+                <tr><td><strong>DNS Record</strong></td><td><code>A</code></td><td><code>AAAA</code></td></tr>
+                <tr><td><strong>NAT</strong></td><td>Heavily relies on NAT</td><td>Direct end-to-end addressing</td></tr>
+              </tbody>
+            </table>
+            <blockquote>
+              In dual-stack systems, clients request both <code>A</code> and <code>AAAA</code> records and prefer IPv6 when reachable (Happy Eyeballs).
+            </blockquote>
+          `
+        },
         "recursive-resolver": {
           title: "Recursive Resolver (DNS Resolver)",
           html: `
