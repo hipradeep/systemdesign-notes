@@ -41,6 +41,7 @@
         </ul>
         <nav class="phase-nav" aria-label="All phases">
           <p class="sidebar-title">All Phases</p>
+          <a href="requirements-and-estimation.html"><span>Requirements &amp; Math</span><span class="pnum">00</span></a>
           <a href="http-and-protocol.html"><span>HTTP, URL &amp; Protocol</span><span class="pnum">01</span></a>
           <a href="short-code-generation.html"><span>Short Codes &amp; Key Space</span><span class="pnum">02</span></a>
           <a href="storage-and-partitioning.html"><span>Storage &amp; Partitioning</span><span class="pnum">03</span></a>
@@ -78,7 +79,7 @@
         <p>
           A URL shortener is a read-mostly key-value system. If 99% of requests hit cache, the database never sees the
           traffic spike—whether that spike is a Super Bowl ad, a viral tweet, or a bot scanning millions of nonexistent
-          codes. The cache is not an optimization; it is the primary serving tier.
+          codes. <mark>The cache is not an optimization; it is the primary serving tier.</mark>
         </p>
         <p>
           Caching also introduces failure modes: cold-cache storms, thundering herds on popular keys, and requests for
@@ -145,7 +146,7 @@
       <section id="zipf">
         <h2>2. Capacity &amp; Zipf Math</h2>
         <p>
-          Request popularity is not uniform: a tiny fraction of links receives most clicks. Under a Zipf distribution,
+          Request popularity is not uniform: a tiny fraction of links receives most clicks. Under a <span class="term-popover" tabindex="0">Zipf distribution<span class="term-popover-box"><strong>Zipf's Law:</strong> Power-law popularity where the <em>k</em>-th most popular item gets traffic proportional to <code>1 / k<sup>&alpha;</sup></code>. A tiny top 1% of links drives most clicks.</span></span>,
           the probability of a request for rank <em>k</em> is proportional to <code>k<sup>−α</sup></code>, typically
           <code>α ≈ 0.8–1.2</code>.
         </p>
@@ -153,7 +154,7 @@
           The practical consequence: to serve a target hit ratio <em>H</em>, you only need to cache the top
           <code>C</code> links such that the cumulative probability of the top <em>C</em> ranks exceeds <em>H</em>.
           For example, with α = 1 and 100 million links, the top 1% of links can account for the majority of traffic—so
-          sizing RAM against the <em>whole catalog</em> massively over-provisions cache.
+          <mark>sizing RAM against the whole catalog massively over-provisions cache.</mark>
         </p>
         <p>General hit ratio for a frequency-ideal cache of capacity <em>C</em>:</p>
         <pre><code>H(C) = Σ_{k=1..C} k^(−α)  /  Σ_{k=1..N} k^(−α)
@@ -161,7 +162,7 @@
 Example (α = 1, N = 20,000, C = 500):
   H(500) ≈ ln(501) / ln(20001) ≈ 6.22 / 9.90 ≈ 63%</code></pre>
         <p>
-          In practice, LRU is not frequency-ideal—it can be polluted by one-hit wonders and scan traffic. TinyLFU
+          In practice, LRU is not frequency-ideal—it can be polluted by one-hit wonders and scan traffic. <mark class="term-trigger" tabindex="0" role="button" data-term="tinylfu">TinyLFU</mark>
           (used by Caffeine and modern caches) adds an admission filter: the candidate key competes with the victim
           key by estimated frequency, closing much of the gap to the ideal curve.
         </p>
@@ -181,14 +182,14 @@ Example (α = 1, N = 20,000, C = 500):
             </thead>
             <tbody>
               <tr>
-                <td><strong>Cache penetration</strong></td>
+                <td><mark class="term-trigger" tabindex="0" role="button" data-term="cache-penetration"><strong>Cache penetration</strong></mark></td>
                 <td>Requests for nonexistent codes miss every tier and hit the DB every time; a flood of random codes becomes a read DoS.</td>
                 <td>Bloom filter of valid codes at the edge/L1 (reject definitely-absent), plus short-TTL negative cache entries for <code>404</code>/<code>410</code> (e.g., 10–60 s).</td>
               </tr>
               <tr>
-                <td><strong>Cache stampede / thundering herd</strong></td>
+                <td><mark class="term-trigger" tabindex="0" role="button" data-term="cache-stampede"><strong>Cache stampede / thundering herd</strong></mark></td>
                 <td>Hot key expires; thousands of concurrent requests all miss simultaneously and hit the DB for the same row.</td>
-                <td><code>singleflight</code> / request coalescing per key (only one leader queries), plus probabilistic early expiration (XFetch) so popular entries refresh asynchronously before they expire.</td>
+                <td><span class="term-popover" tabindex="0"><code>singleflight</code><span class="term-popover-box"><strong>singleflight:</strong> In-process request coalescing that lets only one goroutine/thread query the DB for a given key while concurrent callers wait for and share its result.</span></span> / request coalescing per key (only one leader queries), plus probabilistic early expiration (<span class="term-popover" tabindex="0">XFetch<span class="term-popover-box"><strong>XFetch:</strong> Probabilistic early expiration algorithm that refreshes hot keys asynchronously just before TTL expiry to prevent synchronous miss spikes.</span></span>) so popular entries refresh asynchronously before they expire.</td>
               </tr>
               <tr>
                 <td><strong>Hot-key overload</strong></td>
@@ -241,7 +242,7 @@ should_refresh = (now + beta * delta * ln(rand())) >= expiry</code></pre>
       </section>
 
       <section id="invalidation">
-        <h2>4. Invalidation Strategy</h2>
+        <h2>4. <mark class="term-trigger" tabindex="0" role="button" data-term="cache-invalidation">Invalidation Strategy</mark></h2>
         <p>
           Cache keys are usually immutable (<code>short_code → target</code> changes only on edit/delete/takedown), so
           invalidation volume is low compared to reads. Still, it must be explicit and reliable:
@@ -250,13 +251,13 @@ should_refresh = (now + beta * delta * ln(rand())) >= expiry</code></pre>
           <li><strong>Write path:</strong> update the source-of-truth row and bump a <code>version</code> or <code>updated_at</code>.</li>
           <li><strong>L2 invalidation:</strong> <code>DEL url:{code}</code> in Redis, including any negative entry.</li>
           <li><strong>L1 invalidation:</strong> publish a delete/update message on Redis pub/sub or a control channel; each pod removes the key from its in-process cache (or uses short TTLs as a safety net).</li>
-          <li><strong>Edge/CDN purge:</strong> purge the full URL on the CDN (API purge by URL or surrogate key). If purge is async, the <code>s-maxage</code> window bounds staleness—keep it short for takedowns, longer for ordinary redirects.</li>
+          <li><strong>Edge/CDN purge:</strong> purge the full URL on the CDN (API purge by URL or surrogate key). If purge is async, the <span class="term-popover" tabindex="0"><code>s-maxage</code><span class="term-popover-box"><strong>s-maxage:</strong> HTTP <code>Cache-Control</code> directive that sets the freshness lifetime specifically for shared caches (CDN POPs) without forcing browsers to cache.</span></span> window bounds staleness—keep it short for takedowns, longer for ordinary redirects.</li>
           <li><strong>Takedown fast-path:</strong> consider an edge-level blocklist (abuse status check in the Worker) so revocation takes effect even before caches expire.</li>
         </ol>
 
         <div class="callout callout-warn">
           <strong class="callout-title">Fail-Open vs Fail-Closed</strong>
-          If Redis is down, the service should fall back to DB reads with reduced rate—never return 500 for every redirect.
+          If Redis is down, the service should fall back to DB reads with reduced rate—<mark>never return 500 for every redirect</mark>.
           If the edge worker's blocklist check is unavailable, prefer fail-closed for known-abuse domains only; general
           redirects should fail open to origin. See Phase 6 for circuit breaker design.
         </div>
@@ -395,7 +396,92 @@ should_refresh = (now + beta * delta * ln(rand())) >= expiry</code></pre>
     </main>
   </div>
 
+  <div class="drawer-backdrop" id="drawerBackdrop"></div>
+  <aside class="detail-drawer" id="detailDrawer" aria-hidden="true" aria-labelledby="drawerTitle">
+    <div class="detail-drawer-header">
+      <h2 class="detail-drawer-title" id="drawerTitle">Details</h2>
+      <button class="btn" id="drawerClose" type="button" aria-label="Close details">Close &times;</button>
+    </div>
+    <div class="detail-drawer-body" id="drawerBody"></div>
+  </aside>
+
   <script src="../assets/app.js"></script>
   <script src="../assets/caching-and-read-scaling.js"></script>
+  <script>
+    (function () {
+      const DETAILS = {
+        "tinylfu": {
+          title: "TinyLFU vs. Plain LRU",
+          html: `
+            <p>Plain LRU evicts the oldest item on every miss—so a bot scanning 100k cold keys can flush your entire hot working set.</p>
+            <ul>
+              <li><strong>How TinyLFU helps:</strong> Keeps a compact Count-Min Sketch frequency estimator. A new key only enters the cache if its estimated frequency beats the eviction victim.</li>
+              <li><strong>Result:</strong> Near-optimal hit ratios under Zipf workloads with scan resistance.</li>
+            </ul>
+          `
+        },
+        "cache-penetration": {
+          title: "Cache Penetration Defense",
+          html: `
+            <p>Attackers or broken clients query random nonexistent short codes, bypassing positive-only caches and hitting the DB on every request.</p>
+            <ul>
+              <li><strong>Bloom filter:</strong> Compact bitset in L1/Edge that answers "definitely not present" in O(1) memory.</li>
+              <li><strong>Negative cache:</strong> Store <code>404/410</code> in Redis for 10–60 s so repeated misses don't reach origin DB.</li>
+            </ul>
+          `
+        },
+        "cache-stampede": {
+          title: "Cache Stampede (Thundering Herd)",
+          html: `
+            <p>When a viral link's TTL expires, thousands of concurrent requests miss L2 at once and stampede the DB.</p>
+            <ul>
+              <li><strong>singleflight:</strong> Coalesces concurrent misses for the same key into 1 DB query per pod.</li>
+              <li><strong>XFetch + TTL jitter:</strong> Refreshes hot keys probabilistically before expiry and spreads TTLs so keys don't expire together.</li>
+            </ul>
+          `
+        },
+        "cache-invalidation": {
+          title: "Multi-Tier Cache Invalidation",
+          html: `
+            <p>For abuse takedowns or edits, stale caches are a security bug.</p>
+            <ol>
+              <li>Update DB source of truth (<code>status = revoked</code>).</li>
+              <li>Delete L2 Redis key (<code>DEL url:{code}</code>).</li>
+              <li>Publish L1 invalidation via Redis Pub/Sub to all API pods.</li>
+              <li>Purge Edge CDN by URL/surrogate key (plus edge blocklist check for instant takedowns).</li>
+            </ol>
+          `
+        }
+      };
+      const drawer = document.getElementById("detailDrawer");
+      const backdrop = document.getElementById("drawerBackdrop");
+      const titleEl = document.getElementById("drawerTitle");
+      const bodyEl = document.getElementById("drawerBody");
+      const closeBtn = document.getElementById("drawerClose");
+      function openDrawer(k) {
+        const d = DETAILS[k];
+        if (!d) return;
+        titleEl.textContent = d.title;
+        bodyEl.innerHTML = d.html;
+        drawer.classList.add("open");
+        backdrop.classList.add("open");
+        drawer.setAttribute("aria-hidden", "false");
+      }
+      function closeDrawer() {
+        drawer.classList.remove("open");
+        backdrop.classList.remove("open");
+        drawer.setAttribute("aria-hidden", "true");
+      }
+      document.querySelectorAll(".term-trigger").forEach(function (el) {
+        el.addEventListener("click", function () { openDrawer(el.getAttribute("data-term")); });
+        el.addEventListener("keydown", function (e) {
+          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openDrawer(el.getAttribute("data-term")); }
+        });
+      });
+      closeBtn.addEventListener("click", closeDrawer);
+      backdrop.addEventListener("click", closeDrawer);
+      document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeDrawer(); });
+    })();
+  </script>
 </body>
 </html>
