@@ -39,6 +39,7 @@
           <li><a href="#resolution">2. Resolution Flow</a></li>
           <li><a href="#records">3. Record Types</a></li>
           <li><a href="#caching">4. Caching, TTL &amp; Routing</a></li>
+          <li><a href="#checkpoint">5. Checkpoint (Self-Test)</a></li>
         </ul>
         <nav class="phase-nav" aria-label="Components">
           <p class="sidebar-title">Components</p>
@@ -168,6 +169,200 @@
           <li><strong>Anycast DNS:</strong> Root servers and major DNS providers advertise the <mark>same IP from dozens of
             global POPs</mark> so queries automatically route to the nearest healthy node via BGP.</li>
         </ul>
+      </section>
+
+      <section id="checkpoint">
+        <h2>5. Checkpoint (Self-Test)</h2>
+
+        <div class="qa-item">
+          <strong>1. DNS Basics:</strong> What is DNS, why does it exist, and why do DNS changes take time?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              DNS translates human-readable domain names (<code>example.com</code>) into IP addresses so browsers can
+              open TCP connections. Changes take time because browsers, OS caches, and recursive resolvers cache records
+              for up to <code>TTL</code> seconds (and some ISPs ignore very low TTLs), so old IPs remain in circulation
+              until cached entries expire.
+            </div>
+          </details>
+        </div>
+
+        <div class="qa-item">
+          <strong>2. Browser Navigation:</strong> What happens when you enter a URL in a browser?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              The browser checks its local DNS cache, OS cache, and hosts file. On a miss, it asks a recursive resolver
+              (ISP / <code>1.1.1.1</code> / <code>8.8.8.8</code>), which walks Root (<code>.</code>) &rarr; TLD
+              (<code>.com</code>) &rarr; Authoritative NS to get the IP. The browser then opens a TCP connection,
+              completes the TLS handshake, sends the HTTP request, and renders the response.
+            </div>
+          </details>
+        </div>
+
+        <div class="qa-item">
+          <strong>3. Lookup Modes:</strong> Explain recursive vs. iterative DNS lookup.
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              In a <strong>recursive</strong> query (Client &rarr; Resolver), the client asks once and waits for the final
+              IP. In an <strong>iterative</strong> query (Resolver &rarr; Root / TLD / Authoritative), each server returns
+              either the final record or a referral to the next server down the tree.
+            </div>
+          </details>
+        </div>
+
+        <div class="qa-item">
+          <strong>4. Record Types:</strong> What is the difference between <code>A</code> and <code>CNAME</code> records?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              An <code>A</code> record maps a domain directly to an IPv4 address (<code>93.184.216.34</code>). A
+              <code>CNAME</code> maps a domain to another domain name (for example, <code>www.example.com</code> &rarr;
+              <code>cdn.provider.net</code>), which requires an extra lookup and cannot be placed on the root apex
+              (<code>example.com</code>).
+            </div>
+          </details>
+        </div>
+
+        <div class="qa-item">
+          <strong>5. Caching:</strong> What is DNS TTL?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              Time To Live (in seconds): how long resolvers and clients may cache a DNS record before re-querying. High
+              TTL reduces latency and query load; low TTL speeds up IP migrations and failover.
+            </div>
+          </details>
+        </div>
+
+        <div class="qa-item">
+          <strong>6. Traffic Distribution:</strong> How does DNS-based load balancing work?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              The authoritative DNS server returns multiple IP addresses (or different regional IPs) for the same domain
+              name, distributing clients across multiple servers or data centers before any HTTP connection opens.
+            </div>
+          </details>
+        </div>
+
+        <div class="qa-item">
+          <strong>7. Round-Robin Limits:</strong> Why is round-robin DNS not a perfect load balancer?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              Basic round-robin DNS has no real-time server load awareness, ignores unequal server capacities, and
+              continues returning dead IPs unless paired with active health checks. Clients and resolvers also cache
+              one IP for the full TTL, causing uneven traffic skew.
+            </div>
+          </details>
+        </div>
+
+        <div class="qa-item">
+          <strong>8. Failover:</strong> How does DNS failover work?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              The DNS provider runs active health checks against your endpoints. When the primary fails consecutive
+              checks, DNS updates the record to return the secondary/standby IP. Propagation speed depends on TTL and
+              whether client resolvers honor it.
+            </div>
+          </details>
+        </div>
+
+        <div class="qa-item">
+          <strong>9. Stale Cache:</strong> What happens when an IP address changes but DNS is cached?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              Clients with cached entries keep sending traffic to the old IP until their TTL expires, causing timeouts or
+              errors if the old server is already shut down. Lower TTL ahead of migrations and drain the old endpoint
+              gracefully after cutover.
+            </div>
+          </details>
+        </div>
+
+        <div class="qa-item">
+          <strong>10. Anycast:</strong> What is Anycast DNS?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              Multiple globally distributed DNS servers advertise the exact same IP address via BGP. Client queries
+              automatically route to the topologically nearest healthy node, reducing latency and absorbing DDoS traffic.
+            </div>
+          </details>
+        </div>
+
+        <div class="qa-item">
+          <strong>11. Geo Routing:</strong> How does GeoDNS work?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              Authoritative DNS inspects the requester's location (using the recursive resolver's IP or EDNS Client Subnet
+              data) and returns the IP of the closest regional data center or edge POP.
+            </div>
+          </details>
+        </div>
+
+        <div class="qa-item">
+          <strong>12. Security:</strong> What is DNSSEC?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              DNS Security Extensions cryptographically sign DNS records using public-key signatures so resolvers can
+              verify authenticity and prevent DNS spoofing or cache poisoning. (It ensures integrity, not encryption.)
+            </div>
+          </details>
+        </div>
+
+        <div class="qa-item">
+          <strong>13. Containers:</strong> How does DNS work in Kubernetes?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              CoreDNS runs inside the cluster and resolves Service names (for example,
+              <code>orders.prod.svc.cluster.local</code>) to stable ClusterIPs or headless Pod IPs, so pods find each
+              other by name even as containers restart and change IPs.
+            </div>
+          </details>
+        </div>
+
+        <div class="qa-item">
+          <strong>14. Edge Delivery:</strong> How does a CDN use DNS?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              Your domain uses a <code>CNAME</code> (or <code>ALIAS</code>) pointing to the CDN's hostname. When a user
+              resolves your domain, the CDN's authoritative DNS returns the IP of the nearest edge POP via GeoDNS or
+              Anycast.
+            </div>
+          </details>
+        </div>
+
+        <div class="qa-item">
+          <strong>15. Global Architecture:</strong> How would you design global traffic routing?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              Combine <strong>Anycast</strong> at the edge (or <strong>GeoDNS / latency-based DNS</strong>) to route
+              users to the closest healthy region, backed by regional L7 load balancers, health checks, and low-TTL
+              failover policies.
+            </div>
+          </details>
+        </div>
+
+        <div class="qa-item">
+          <strong>16. Disaster Recovery:</strong> How would you handle DNS-based regional failure?
+          <details>
+            <summary>Reveal answer</summary>
+            <div class="qa-answer">
+              Use active health checks to withdraw the failing region's IP from DNS, keep a low TTL (30–60s) for
+              faster shift, and pair DNS failover with Anycast edge proxies so active connections can be rerouted
+              immediately without waiting for every client's DNS cache to expire.
+            </div>
+          </details>
+        </div>
       </section>
 
       <nav class="pager" aria-label="Concept navigation">
